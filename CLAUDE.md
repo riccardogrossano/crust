@@ -40,7 +40,7 @@ cd src-tauri && cargo test --lib && cargo clippy --all-targets && cargo fmt --ch
 ## Trappole
 
 - L'app avviata dal terminale eredita i permessi di rete del terminale. Per verificare la ricerca dei dispositivi, aprire il bundle con `open`.
-- `tauri-plugin-dialog` è fermo alla 2.8.0 e `tauri-plugin-fs` alla 2.7.0 in `Cargo.lock`: le versioni successive richiedono Rust 1.94 (installato: 1.93). `cargo update` li farebbe salire.
+- Serve Rust 1.94 o successivo (installato: 1.101): lo richiede `tauri-plugin-dialog` 2.9.
 - I pacchetti npm `@tauri-apps/api` e `@tauri-apps/plugin-dialog` devono avere la stessa major.minor dei crate `tauri` e `tauri-plugin-dialog`.
 - Se si sposta la cartella, cancellare `src-tauri/target`: contiene percorsi assoluti.
 
