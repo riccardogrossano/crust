@@ -65,3 +65,13 @@ test('stops from the button', async ({ app }) => {
   await expect(app.button('Trasmetti')).toBeVisible();
   expect(await app.calls()).toEqual(['cast_control chromecast "stop"']);
 });
+
+test('keeps the computer awake until the end', async ({ app, page }) => {
+  const awake = () => page.evaluate(() => window.tv.awake);
+  expect(await awake()).toBe(false);
+  await app.cast();
+  expect(await awake()).toBe(true);
+  // Also when nobody pressed stop.
+  await app.setStatus(null);
+  await expect.poll(awake).toBe(false);
+});

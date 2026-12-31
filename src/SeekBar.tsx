@@ -12,7 +12,7 @@ interface SeekBarProps {
   onCommit: (value: number) => Promise<void>;
 }
 
-const clock = (seconds: number) =>
+export const clock = (seconds: number) =>
   new Date(seconds * 1000).toISOString().slice(seconds < 3600 ? 14 : 11, 19);
 
 /** The position in the video, with the frame under the pointer above it. */

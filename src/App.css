@@ -353,6 +353,14 @@ button.quiet {
   font-size: 13px;
 }
 
+.queue small {
+  flex: none;
+  margin-left: auto;
+  padding-right: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 .actions {
   display: none;
   padding-right: 4px;
@@ -367,6 +375,27 @@ button.quiet {
   width: 36px;
   height: 36px;
   min-height: 0;
+}
+
+/* Files opened before, under the drop area */
+
+.history {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  max-height: 45vh;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.history .queue .open {
+  min-height: 44px;
 }
 
 /* Player */

@@ -474,6 +474,8 @@ dependencies = [
  "fs4",
  "mdns-sd",
  "mime_guess",
+ "objc2",
+ "objc2-foundation",
  "rust_cast",
  "serde",
  "serde_json",

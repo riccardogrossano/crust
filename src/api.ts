@@ -55,6 +55,8 @@ export type Action =
   | { subtitle: number | null };
 
 export const getDevices = () => invoke<Device[]>('devices');
+export const getMissing = (paths: string[]) =>
+  invoke<string[]>('missing_files', { paths });
 export const shareFile = (path: string) =>
   invoke<MediaInfo>('share_file', { path });
 export const addSubtitle = (path: string) =>
@@ -73,6 +75,7 @@ export const prepareAudio = (
 /** A JPEG, empty when there is none. */
 export const getThumbnail = (time: number) =>
   invoke<ArrayBuffer>('thumbnail', { time });
+export const keepAwake = (on: boolean) => invoke<void>('keep_awake', { on });
 export const cancelPrepare = () => invoke<void>('cancel_prepare');
 // AirPlay lives in the page, the other devices in Rust.
 export const castLoad = (

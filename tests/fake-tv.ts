@@ -11,12 +11,15 @@ interface FakeTv {
   /** Files returned by the dialog. */
   files: string[];
   devices: Device[];
+  /** Files deleted from the disk. */
+  missing: string[];
   status: Playback | null;
   /** How many of the next status requests fail. */
   failures: number;
   /** Whether the audio in use lets the TV change speed. */
   speedWorks: boolean;
   calls: string[];
+  awake: boolean;
   /** The seconds of the frames asked for. */
   frames: number[];
   /** False when the app is not listening yet. */
@@ -25,6 +28,7 @@ interface FakeTv {
 
 interface Arguments {
   path: string;
+  paths: string[];
   options: { multiple?: boolean };
   device: { kind: string };
   action: Action;
@@ -32,6 +36,7 @@ interface Arguments {
   start: number;
   track: number | null;
   time: number;
+  on: boolean;
   stereo: boolean;
   event: string;
   handler: number;
@@ -56,6 +61,7 @@ function install() {
       { id: 'cast', name: 'TV', kind: 'chromecast' },
       { id: 'dlna', name: 'TV', kind: 'dlna' },
     ],
+    missing: [],
     status: {
       finished: false,
       paused: false,
@@ -68,6 +74,7 @@ function install() {
     failures: 0,
     speedWorks: true,
     calls: [],
+    awake: false,
     frames: [],
     emit: (event, payload) => {
       const listener = callbacks.get(listeners.get(event) ?? 0);
@@ -156,6 +163,11 @@ function install() {
         return ++lastId;
       case 'plugin:event|unlisten':
         return null;
+      case 'keep_awake':
+        tv.awake = a.on;
+        return null;
+      case 'missing_files':
+        return a.paths.filter(path => tv.missing.includes(path));
       case 'devices':
         return tv.devices;
       case 'cast_status':

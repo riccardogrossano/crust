@@ -8,6 +8,7 @@ import {
   castLoad,
   castStatus,
   getDevices,
+  keepAwake,
   KINDS,
   deviceName,
   prepareAudio,
@@ -16,7 +17,15 @@ import {
   type MediaInfo,
 } from './api';
 import { AudioSelect } from './AudioSelect';
-import { isAirPlayFormat, isSupported, SUPPORTED, unsupported } from './files';
+import {
+  fileType,
+  isAirPlayFormat,
+  isSupported,
+  SUPPORTED,
+  unsupported,
+} from './files';
+import { History } from './History';
+import { remember, rememberTime } from './recent';
 import { Icon } from './Icon';
 import { Queue } from './Queue';
 import { Remote } from './Remote';
@@ -108,14 +117,15 @@ export function App() {
   /** Shares one file of the queue, the only one the LAN can reach. */
   const openFile = useCallback(async (path: string) => {
     const shared = await shareFile(path);
+    const start = remember(path);
     const match = shared.subtitles.indexOf(subtitleLabel.current ?? '?');
     const track = match < 0 ? null : match;
     setWantedSpeed(undefined);
     setMedia(shared);
     setSubtitle(track);
     setCurrent(path);
-    setPosition(0);
-    return { shared, track };
+    setPosition(start);
+    return { shared, track, start };
   }, []);
 
   const preview = useCallback(
@@ -149,7 +159,7 @@ export function App() {
           device,
           file,
           opened ? opened.track : subtitle,
-          opened ? 0 : position,
+          opened ? opened.start : position,
         );
       } catch (e) {
         showError(e);
@@ -166,6 +176,11 @@ export function App() {
       media && !airPlayFormatProblem(media) ? media.url : undefined,
     );
   }, [media]);
+
+  const isCasting = !!casting;
+  useEffect(() => {
+    keepAwake(isCasting).catch(showError);
+  }, [isCasting, showError]);
 
   const connected = useRef(() => {});
   useEffect(() => {
@@ -206,11 +221,20 @@ export function App() {
 
   const endCast = useCallback(
     (finished: boolean, time: number) => {
+      if (finished && current) rememberTime(current, 0);
       if (finished && nextFile) return openFromQueue(nextFile);
       setPosition(finished ? 0 : time);
       setCasting(undefined);
     },
-    [nextFile, openFromQueue],
+    [current, nextFile, openFromQueue],
+  );
+
+  // At every step, since the app may be closed at any time. Songs start over.
+  const saveTime = useCallback(
+    (time: number) => {
+      if (current && fileType(current) === 'video') rememberTime(current, time);
+    },
+    [current],
   );
 
   const addFiles = useCallback(
@@ -414,13 +438,16 @@ export function App() {
           onChange={changeQueue}
         />
       ) : (
-        <section className="dropzone">
-          <Icon name="add" />
-          <h2>Trascina qui video, musica o foto</h2>
-          <button className="primary" onClick={() => void chooseFiles()}>
-            Scegli i file
-          </button>
-        </section>
+        <>
+          <section className="dropzone">
+            <Icon name="add" />
+            <h2>Trascina qui video, musica o foto</h2>
+            <button className="primary" onClick={() => void chooseFiles()}>
+              Scegli i file
+            </button>
+          </section>
+          <History onOpen={path => addFiles([path])} onError={showError} />
+        </>
       )}
 
       {media && (
@@ -445,6 +472,7 @@ export function App() {
               }
               onNext={nextFile ? () => openFromQueue(nextFile) : undefined}
               onEnd={endCast}
+              onTime={saveTime}
               onError={showError}
             />
           )}

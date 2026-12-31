@@ -26,6 +26,7 @@ cd src-tauri && cargo test --lib && cargo clippy --all-targets && cargo fmt --ch
 - `src-tauri/src/*/tests.rs`: test Rust, un file per modulo
 - `tests/`: test dell'interfaccia in WebKit; `tests/fake-tv.ts` sostituisce la parte Rust e la TV
 - `src/App.tsx`: stato dell'app. TV in alto, coda al centro, lettore sempre in basso (punto di partenza, o telecomando mentre si trasmette)
+- `src/History.tsx`: file recenti nella schermata iniziale; `src/recent.ts` li tiene in `localStorage` (20 al massimo) con il punto a cui si era arrivati nei video, salvato ogni secondo, e dimentica quelli che non esistono più
 - `src/Queue.tsx`: elenco dei file, con riordino e rimozione; `src/files.ts`: formati supportati
 - `src/SeekBar.tsx`: posizione nel video, con il fotogramma sopra il puntatore (`src/thumbnail.ts`)
 - `src/airplay.ts`: AirPlay, tramite un elemento `<video>` invisibile
@@ -46,6 +47,7 @@ cd src-tauri && cargo test --lib && cargo clippy --all-targets && cargo fmt --ch
 - **Velocità**: con audio AC3 il BRAVIA accetta il comando e dichiara la nuova velocità, ma resta a 1×. Per questo `control` misura l'avanzamento per circa 4 s e, se non cambia, torna a 1× con un errore. Ogni `LOAD` riparte da 1×, altrimenti resta quella del file precedente.
 - **Sottotitoli incorporati**: `ffmpeg` li estrae in una cartella temporanea appena si apre il file; quelli a immagini (PGS) sono esclusi. L'app aperta dal Finder non ha il PATH del terminale: per questo si cercano anche le cartelle di Homebrew.
 - **Lingua dell'audio e velocità**: Chromecast usa sempre la prima traccia del file. `prepare_audio` crea una copia MKV con la sola traccia scelta: identica per cambiare lingua (pochi secondi), in AAC stereo solo per cambiare velocità o se la TV non la aprirebbe (80 s per un film di 2 h 52). Poi `App.tsx` riprende dallo stesso punto. Copie e sottotitoli stanno in `crust-media` nella cartella temporanea, svuotata all'avvio e alla chiusura. Non usare lì l'identificativo dell'app: è la cartella di WebKit.
+- **Mac sveglio**: mentre si trasmette `awake.rs` impedisce lo stop per inattività e il rallentamento in background (con `backgroundThrottling` per i timer della pagina). Schermo spento e blocco non fermano nulla; il coperchio chiuso sì. Fuori da macOS non fa ancora nulla.
 - **Alla chiusura** Crust ferma la TV, solo se sta ancora riproducendo il nostro file (`stop_ours`), e aspetta al massimo 4 s.
 - **TV automatica**: Chromecast, poi AirPlay (se il formato lo permette), poi DLNA. Una scelta esplicita resta in `localStorage`. Durante la trasmissione la coda resta sullo stesso dispositivo.
 - **File che la TV non apre** (per esempio AAC 5.1): Chromecast accetta il `LOAD` e poi lo scarta come se fosse finito. `Remote.tsx` li riconosce perché la posizione non ha mai superato 0, mostra l'errore e ferma la coda.

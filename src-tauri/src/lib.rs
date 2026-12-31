@@ -1,3 +1,4 @@
+mod awake;
 mod chromecast;
 mod device;
 mod dlna;
@@ -11,6 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use awake::Awake;
 use device::{Action, Device, Devices, NO_ANSWER, Playback, Protocol};
 use ffmpeg::Preparing;
 use media::{Shared, SharedFile};
@@ -100,6 +102,13 @@ fn share_file(
     Ok(info)
 }
 
+/// The files that no longer exist. One that cannot be checked is not reported.
+#[tauri::command(async)]
+fn missing_files(paths: Vec<PathBuf>) -> Vec<PathBuf> {
+    let missing = |path: &PathBuf| matches!(path.try_exists(), Ok(false));
+    paths.into_iter().filter(missing).collect()
+}
+
 /// Adds subtitles to the shared file and returns the labels of all of them.
 #[tauri::command]
 fn add_subtitle(path: PathBuf, shared: State<Shared>) -> Result<Vec<String>, String> {
@@ -168,6 +177,11 @@ fn thumbnail(time: f32, shared: State<Shared>) -> Response {
     let file = shared.lock().unwrap().clone();
     let image = file.and_then(|file| ffmpeg::thumbnail(&file.path, time));
     Response::new(image.unwrap_or_default())
+}
+
+#[tauri::command]
+fn keep_awake(on: bool, awake: State<Awake>) {
+    awake.set(on);
 }
 
 #[tauri::command]
@@ -273,6 +287,7 @@ pub fn run() {
         .setup(|app| {
             ffmpeg::clean();
             app.manage(Casting::default());
+            app.manage(Awake::default());
             app.manage(Arc::new(Preparing::default()));
             let shared = Shared::default();
             let listener =
@@ -290,10 +305,12 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             devices,
             share_file,
+            missing_files,
             add_subtitle,
             prepare_audio,
             thumbnail,
             cancel_prepare,
+            keep_awake,
             cast_load,
             cast_status,
             cast_control

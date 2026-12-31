@@ -44,6 +44,10 @@ test('controls AirPlay from the same remote', async ({ app, page }) => {
   // Nothing starts until a TV is picked in the menu of macOS.
   await expect(app.button('Trasmetti')).toBeVisible();
   expect(await app.calls()).toEqual(['picker']);
+  // The sample lasts 3 seconds: on a busy computer it could end too soon.
+  await page
+    .locator('video')
+    .evaluate(v => void ((v as HTMLVideoElement).loop = true));
   await app.connectAirPlay(true);
   await expect(page.getByText('su AirPlay via AirPlay')).toHaveCount(0);
   await expect(page.getByText('In riproduzione su AirPlay')).toBeVisible();

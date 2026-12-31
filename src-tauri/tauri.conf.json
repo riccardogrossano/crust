@@ -20,7 +20,8 @@
         "theme": "Dark",
         "backgroundColor": "#221c19",
         "titleBarStyle": "Transparent",
-        "hiddenTitle": true
+        "hiddenTitle": true,
+        "backgroundThrottling": "disabled"
       }
     ],
     "security": {

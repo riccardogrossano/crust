@@ -25,6 +25,8 @@ interface RemoteProps {
   onNext?: () => void;
   /** `time` is the last known position. */
   onEnd: (finished: boolean, time: number) => void;
+  /** Called at every new position. */
+  onTime: (time: number) => void;
   onError: (error: unknown) => void;
 }
 
@@ -43,6 +45,7 @@ export function Remote({
   onPrevious,
   onNext,
   onEnd,
+  onTime,
   onError,
 }: RemoteProps) {
   const [playback, setPlayback] = useState<Playback>();
@@ -81,6 +84,7 @@ export function Remote({
           device.kind === 'dlna' &&
           !!status.duration &&
           status.time > status.duration - END_SECONDS;
+        if (status.time > 0) onTime(status.time);
         setPlayback(status);
       } catch (error) {
         if (!active) return;
@@ -97,7 +101,7 @@ export function Remote({
       active = false;
       clearTimeout(timer);
     };
-  }, [device, isImage, onEnd, onError]);
+  }, [device, isImage, onEnd, onTime, onError]);
 
   const send = async (action: Action) => {
     setBusy(true);
