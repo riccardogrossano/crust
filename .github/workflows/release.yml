@@ -29,9 +29,11 @@ jobs:
             echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version"
             exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" --draft --generate-notes --title "Crust $version"
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" \
-            --jq "map(select(.draft and .tag_name == \"$GITHUB_REF_NAME\"))[0].id")
+          # Not looked up in the list of releases: a new one takes a while to appear there.
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq .id \
+            -f tag_name="$GITHUB_REF_NAME" -f name="Crust $version" \
+            -F draft=true -F generate_release_notes=true)
+          [ -n "$id" ] || { echo "::error::No release id"; exit 1; }
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
   build:
