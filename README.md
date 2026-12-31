@@ -1,33 +1,74 @@
 # Crust
 
-App desktop (Tauri 2, Rust, React + TypeScript) per trasmettere file locali alla TV.
+App desktop per trasmettere alla TV i video, la musica e le foto che hai sul computer, via Chromecast, AirPlay o DLNA.
 
-| | Video e musica | Foto | Piattaforma |
+Sviluppata e provata su macOS. Il codice è pensato anche per Windows e Linux, dove però non è ancora stata provata.
+
+## Funzioni
+
+- **Coda:** aggiungi file dal pulsante o trascinandoli, riordinali e passa da uno all'altro anche durante la trasmissione. Video e musica avanzano da soli, le foto a mano.
+- **Barra con i fotogrammi:** mostra il fotogramma sotto il puntatore, sia per andare avanti e indietro sia per scegliere da dove iniziare.
+- **Recenti:** gli ultimi 20 file aperti, con il punto a cui eri arrivato nei video. I file che non esistono più spariscono da soli.
+- **Sottotitoli:** file `.srt` e `.vtt` accanto al video (`film.srt`, `film.it.srt`), scelti a mano o incorporati nel video.
+- **Lingua dell'audio e velocità:** si cambiano durante la visione, che riprende dallo stesso punto.
+- **Schermo bloccato:** su macOS il computer non va in stop mentre trasmette. Chiudere il coperchio interrompe comunque la trasmissione.
+
+## Cosa funziona con cosa
+
+| | Chromecast | AirPlay | DLNA |
 |---|---|---|---|
-| Chromecast | sì | sì | tutte |
-| DLNA | sì, anche MKV | dipende dalla TV | tutte |
-| AirPlay | sì | no | solo macOS |
+| Sistema | tutti | solo macOS | tutti |
+| Video | sì | sì, tranne MKV e WebM | sì |
+| Musica | sì | sì, tranne OGG | sì |
+| Foto | sì | no | dipende dalla TV |
+| Lingua dell'audio | sì | no | sì |
+| Sottotitoli | sì | no | quelli incorporati, se la TV li gestisce |
+| Velocità | sì | no | no |
+
+La scelta automatica preferisce Chromecast, poi AirPlay, poi DLNA. Nel menu puoi sceglierne un altro, e Crust lo ricorda.
+
+I formati accettati sono MP4, M4V, MOV, WebM, MKV, MP3, M4A, AAC, FLAC, WAV, OGG, JPG, PNG, GIF e WebP. Il video non viene mai ricodificato, quindi la TV deve supportarne il formato: MP4 con H.264 e AAC è il più sicuro.
+
+## FFmpeg (facoltativo)
+
+```sh
+brew install ffmpeg
+```
+
+Serve per i fotogrammi, i sottotitoli incorporati, la lingua dell'audio e la velocità dei file con audio che la TV non sa accelerare, come AC3. Senza FFmpeg il resto funziona lo stesso.
+
+Per cambiare lingua o velocità Crust può creare una copia temporanea, grande circa quanto il video. La cancella quando apri un altro file o chiudi l'app.
 
 ## Avvio
+
+Servono Node.js, Rust 1.94 o successivo e i [requisiti di Tauri](https://tauri.app/start/prerequisites/).
 
 ```sh
 npm install
 npm run tauri dev     # sviluppo
 npm run tauri build   # app installabile
-cd src-tauri && cargo test
 ```
 
-Computer e TV devono essere sulla stessa rete. Alla prima apertura macOS può chiedere
-l'accesso alla rete locale e le connessioni in entrata: vanno consentiti entrambi.
+Computer e TV devono essere sulla stessa rete. Alla prima apertura macOS può chiedere l'accesso alla rete locale e le connessioni in entrata: vanno consentiti entrambi, altrimenti la TV non compare o non riceve il file.
 
-Con [FFmpeg](https://ffmpeg.org) installato (`brew install ffmpeg`) Crust legge anche i sottotitoli incorporati e può
-cambiare lingua dell'audio e velocità dei file che la TV non gestisce. Senza, il resto funziona lo stesso.
+La TV scarica il file dal computer, quindi Crust deve restare aperta. Quando la chiudi, si ferma anche la riproduzione.
+
+## Test
+
+```sh
+npx playwright install webkit      # solo la prima volta
+npm test                           # interfaccia, con una TV simulata
+cd src-tauri && cargo test --lib   # codice Rust
+```
 
 ## Come funziona
 
-- `src-tauri/src/media.rs`: server HTTP che espone in rete solo l'ultimo file scelto, su un URL casuale. La TV scarica il file da qui, quindi l'app deve restare aperta.
-- `src-tauri/src/dlna.rs`: ricerca dei dispositivi (SSDP) e comandi DLNA.
-- `src-tauri/src/chromecast.rs`: ricerca dei dispositivi (mDNS) e comandi Google Cast.
-- `src/airplay.ts`: AirPlay, tramite il menu di sistema di WebKit.
+L'interfaccia è in React e TypeScript (`src/`), il resto in Rust con Tauri 2 (`src-tauri/src/`).
 
-I file non vengono convertiti: il formato deve essere supportato dalla TV (MP4 H.264/AAC è il più sicuro).
+- `media.rs`: server HTTP da cui la TV scarica il file. Espone in rete solo il file aperto e i suoi sottotitoli, dietro un indirizzo casuale.
+- `chromecast.rs`: ricerca dei dispositivi (mDNS) e comandi Google Cast.
+- `dlna.rs`: ricerca dei dispositivi (SSDP) e comandi DLNA.
+- `ffmpeg.rs`: tutto ciò che usa FFmpeg.
+- `src/airplay.ts`: AirPlay, tramite il menu di sistema di macOS.
+
+Le scelte tecniche e le prove fatte su una TV vera sono in [CLAUDE.md](CLAUDE.md).
