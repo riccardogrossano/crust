@@ -1,15 +1,17 @@
 import type { MediaInfo } from './api';
+import { fileType } from './files';
 import { Icon } from './Icon';
+import { useThumbnail } from './thumbnail';
 
-/** A small TV showing what is being cast. */
-export function Screen({ media }: { media: MediaInfo }) {
+/** A small TV with a still of the file. */
+export function Screen({ media, on }: { media: MediaInfo; on: boolean }) {
+  // Not the very beginning, which is often black.
+  const still = useThumbnail(media.duration, media.duration / 10);
+  const picture = media.mime.startsWith('image/') ? media.url : still;
   return (
-    <div className="screen" aria-hidden="true">
-      <Icon name={media.mime.startsWith('audio/') ? 'audio' : 'tv'} />
-      {media.mime.startsWith('image/') && <img src={media.url} alt="" />}
-      {media.mime.startsWith('video/') && (
-        <video src={`${media.url}#t=1`} preload="metadata" muted />
-      )}
+    <div className={on ? 'screen on' : 'screen'} aria-hidden="true">
+      <Icon name={fileType(media.name)} />
+      {picture && <img src={picture} alt="" />}
     </div>
   );
 }

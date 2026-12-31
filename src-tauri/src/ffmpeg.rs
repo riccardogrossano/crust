@@ -9,6 +9,9 @@ use std::{
 
 use serde_json::Value;
 
+const COPY: &[&str] = &["-c:a", "copy"];
+const STEREO: &[&str] = &["-c:a", "aac", "-ac", "2", "-b:a", "192k"];
+
 /// Subtitles made of text. The others are pictures, which cannot become WebVTT.
 const TEXT_CODECS: [&str; 6] = ["subrip", "ass", "ssa", "mov_text", "webvtt", "text"];
 
@@ -18,9 +21,20 @@ pub struct Track {
     /// ISO 639-2 code, or `und`.
     pub language: String,
     title: Option<String>,
+    codec: String,
+    channels: u64,
 }
 
 impl Track {
+    /// Whether TVs play this audio as it is. A Sony BRAVIA drops videos with AAC 5.1.
+    fn is_playable(&self) -> bool {
+        match self.codec.as_str() {
+            "ac3" | "eac3" => true,
+            "aac" | "mp3" => self.channels <= 2,
+            _ => false,
+        }
+    }
+
     /// The language, with the title if there is one: `ita · Forced`.
     pub fn label(&self) -> String {
         match &self.title {
@@ -83,7 +97,8 @@ pub fn probe(video: &Path) -> Probe {
     let Some(ffprobe) = tool("ffprobe") else {
         return Probe::default();
     };
-    let entries = "format=duration:stream=index,codec_type,codec_name:stream_tags=language,title";
+    let entries =
+        "format=duration:stream=index,codec_type,codec_name,channels:stream_tags=language,title";
     let output = Command::new(ffprobe)
         .args(["-v", "error", "-of", "json", "-show_entries", entries, "-i"])
         .arg(video)
@@ -108,6 +123,8 @@ pub fn probe(video: &Path) -> Probe {
                     stream: s["index"].as_u64()?,
                     language: text(&s["tags"]["language"]).unwrap_or_else(|| "und".into()),
                     title: text(&s["tags"]["title"]),
+                    codec: text(&s["codec_name"]).unwrap_or_default(),
+                    channels: s["channels"].as_u64().unwrap_or(0),
                 })
             })
             .collect()
@@ -121,9 +138,33 @@ pub fn probe(video: &Path) -> Probe {
     }
 }
 
-/// A copy of a video with one audio track, in stereo AAC: TVs can change its speed.
+/// A small JPEG of `video` at `time`, or just before, which is faster.
+pub fn thumbnail(video: &Path, time: f32) -> Option<Vec<u8>> {
+    let output = Command::new(tool("ffmpeg")?)
+        .args(["-nostdin", "-v", "error"])
+        .args(["-noaccurate_seek", "-ss", &time.max(0.0).to_string(), "-i"])
+        .arg(video)
+        .args(["-map", "0:V:0", "-frames:v", "1", "-vf", "scale=320:-2"])
+        .args(["-pix_fmt", "yuvj420p", "-q:v", "5", "-f", "mjpeg", "pipe:1"])
+        .stdin(Stdio::null())
+        .output()
+        .ok()?;
+    (!output.stdout.is_empty()).then_some(output.stdout)
+}
+
+/// A copy is about as big as the original. Leaves some room for the system.
+fn require_space(video: &Path, dir: &TempDir) -> std::io::Result<()> {
+    if fs4::available_space(&dir.0)? < video.metadata()?.len() + 2_000_000_000 {
+        return Err(std::io::Error::other("non c'è abbastanza spazio su disco"));
+    }
+    Ok(())
+}
+
+/// A copy of a video with one audio track.
 pub struct Prepared {
     pub path: PathBuf,
+    /// In stereo AAC, the audio whose speed TVs can change.
+    pub stereo: bool,
     _dir: TempDir,
 }
 
@@ -139,11 +180,13 @@ impl Preparing {
         }
     }
 
+    /// Keeps the audio as it is, unless `stereo` is asked for or TVs could not play it.
     /// Returns None when cancelled.
     pub fn run(
         &self,
         video: &Path,
         track: &Track,
+        stereo: bool,
         duration: f32,
         name: &str,
         on_progress: impl Fn(f32),
@@ -152,18 +195,16 @@ impl Preparing {
         let failed = |e: std::io::Error| format!("{FAILED}: {e}");
         let ffmpeg = tool("ffmpeg").ok_or("Per preparare il file serve FFmpeg")?;
         let dir = TempDir::new(name).map_err(failed)?;
-        let size = video.metadata().map_err(failed)?.len();
-        // The copy is about as big as the original. Leave some room for the system.
-        if fs4::available_space(&dir.0).map_err(failed)? < size + 2_000_000_000 {
-            return Err("Non c'è abbastanza spazio su disco per preparare il file".into());
-        }
+        require_space(video, &dir).map_err(failed)?;
         let path = dir.0.join("video.mkv");
+        let stereo = stereo || !track.is_playable();
         let mut child = Command::new(ffmpeg)
             .args(["-nostdin", "-v", "error", "-progress", "pipe:1", "-y", "-i"])
             .arg(video)
             // The capital V leaves out cover pictures.
             .args(["-map", "0:V:0", "-map", &format!("0:{}", track.stream)])
-            .args(["-c:v", "copy", "-c:a", "aac", "-ac", "2", "-b:a", "192k"])
+            .args(["-c:v", "copy"])
+            .args(if stereo { STEREO } else { COPY })
             .arg(&path)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -200,19 +241,23 @@ impl Preparing {
         if !child.wait().map_err(failed)?.success() {
             return Err(FAILED.into());
         }
-        Ok(Some(Prepared { path, _dir: dir }))
+        Ok(Some(Prepared {
+            path,
+            stereo,
+            _dir: dir,
+        }))
     }
 }
 
-/// Subtitles being written to a temporary folder.
-pub struct Extraction {
+/// FFmpeg writing files to a temporary folder. Dropping it stops FFmpeg and deletes them.
+pub struct Job {
     ffmpeg: Mutex<Child>,
     dir: TempDir,
 }
 
-impl Extraction {
-    /// One run for all the tracks, since each run reads the whole video.
-    pub fn start(video: &Path, tracks: &[Track], name: &str) -> Option<Self> {
+impl Job {
+    /// Subtitles as WebVTT. One run for all the tracks, since each run reads the whole video.
+    pub fn subtitles(video: &Path, tracks: &[Track], name: &str) -> Option<Self> {
         let dir = TempDir::new(name).ok()?;
         let mut command = Command::new(tool("ffmpeg")?);
         command
@@ -235,14 +280,14 @@ impl Extraction {
         })
     }
 
-    /// Reads a track, waiting for FFmpeg to finish.
+    /// Reads a subtitle, waiting for FFmpeg to finish.
     pub fn read(&self, index: usize) -> std::io::Result<Vec<u8>> {
         self.ffmpeg.lock().unwrap().wait()?;
         std::fs::read(self.dir.0.join(format!("{index}.vtt")))
     }
 }
 
-impl Drop for Extraction {
+impl Drop for Job {
     fn drop(&mut self) {
         if let Ok(ffmpeg) = self.ffmpeg.get_mut() {
             let _ = ffmpeg.kill();
@@ -252,71 +297,4 @@ impl Drop for Extraction {
 }
 
 #[cfg(test)]
-pub fn make_test_video(dir: &Path) -> Option<PathBuf> {
-    let srt = dir.join("source.txt");
-    std::fs::write(&srt, "1\n00:00:00,500 --> 00:00:01,000\nPerché sì\n").unwrap();
-    let video = dir.join("embedded.mkv");
-    let status = Command::new(tool("ffmpeg")?)
-        .args(["-v", "error", "-y", "-f", "lavfi", "-i"])
-        .args(["color=s=64x64:d=2", "-f", "lavfi", "-i"])
-        .args(["anullsrc=cl=5.1:d=2", "-f", "srt", "-i"])
-        .arg(&srt)
-        .args([
-            "-map", "0", "-map", "1", "-map", "1", "-map", "2", "-map", "2",
-        ])
-        .args(["-c:s", "srt", "-c:a", "ac3", "-t", "2"])
-        .args([
-            "-metadata:s:a:0",
-            "language=ita",
-            "-metadata:s:a:1",
-            "language=eng",
-        ])
-        .args(["-metadata:s:s:0", "language=ita", "-metadata:s:s:0"])
-        .args(["title=Completi", "-metadata:s:s:1", "language=eng"])
-        .arg(&video)
-        .status();
-    assert!(status.unwrap().success());
-    Some(video)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::cell::Cell;
-
-    #[test]
-    fn prepares_the_chosen_audio_in_stereo() {
-        let dir = TempDir::new(&format!("test-prepare-{}", std::process::id())).unwrap();
-        let Some(video) = make_test_video(&dir.0) else {
-            eprintln!("skipped: FFmpeg is not installed");
-            return;
-        };
-        let probed = probe(&video);
-        assert_eq!(probed.audio.len(), 2);
-        assert!((probed.duration - 2.0).abs() < 0.2);
-
-        let last = Cell::new(0.0);
-        let name = format!("test-prepared-{}", std::process::id());
-        let preparing = Preparing::default();
-        let prepared = preparing
-            .run(&video, &probed.audio[1], probed.duration, &name, |p| {
-                last.set(p)
-            })
-            .unwrap()
-            .unwrap();
-        assert!(last.get() > 0.9, "{}", last.get());
-        let output = Command::new(tool("ffprobe").unwrap())
-            .args(["-v", "error", "-of", "csv=p=0", "-show_entries"])
-            .arg("stream=codec_name,channels:stream_tags=language")
-            .arg(&prepared.path)
-            .output()
-            .unwrap();
-        let streams = String::from_utf8(output.stdout).unwrap();
-        assert!(streams.contains("aac,2,eng"), "{streams}");
-        assert!(!streams.contains("ita"), "{streams}");
-
-        let path = prepared.path.clone();
-        drop(prepared);
-        assert!(!path.exists());
-    }
-}
+pub mod tests;

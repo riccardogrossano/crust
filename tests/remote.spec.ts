@@ -1,0 +1,67 @@
+import { expect, test } from './fake-tv';
+
+test.beforeEach(async ({ app }) => {
+  await app.open();
+});
+
+test('sends a slider value only on release', async ({ app, page }) => {
+  await app.cast();
+  await app.calls();
+  const box = (await page
+    .getByRole('slider', { name: 'Volume' })
+    .boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width * 0.3, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.5, y, { steps: 4 });
+  expect(await app.calls()).toEqual([]);
+  await page.mouse.up();
+  // One pixel is about 1%.
+  await expect(page.getByText(/^(4[89]|5[012])%$/)).toBeVisible();
+  const calls = await app.calls();
+  expect(calls).toHaveLength(1);
+  expect(calls[0]).toMatch(/^cast_control chromecast \{"volume":0\.(4[89]|5)/);
+});
+
+test('pauses, mutes and skips', async ({ app }) => {
+  await app.cast();
+  await app.calls();
+  await app.button('Avanti di 10 secondi').click();
+  await app.button('Muto').click();
+  await expect(app.button('Riattiva audio')).toBeEnabled();
+  await app.button('Pausa').click();
+  await expect(app.button('Riproduci')).toBeEnabled();
+  expect(await app.calls()).toEqual([
+    'cast_control chromecast {"seek":75}',
+    'cast_control chromecast {"mute":true}',
+    'cast_control chromecast "pause"',
+  ]);
+});
+
+test('survives two network errors, not three', async ({ app, page }) => {
+  await app.cast();
+  await app.set({ failures: 2 });
+  await page.waitForTimeout(3500);
+  await expect(app.button('Interrompi')).toBeVisible();
+  await app.set({ failures: 3 });
+  await expect(app.error).toContainText('Rete non disponibile');
+  await expect(app.button('Trasmetti')).toBeVisible();
+});
+
+test('reports a file the TV drops, and does not skip it', async ({ app }) => {
+  await app.setStatus({ time: 0, finished: true });
+  // The fake TV clears `finished` on load, as a real one starts with a new media.
+  await app.button('Trasmetti').click();
+  await expect(app.button('Interrompi')).toBeVisible();
+  await app.setStatus({ time: 0, finished: true });
+  await expect(app.error).toContainText('non riesce a riprodurre');
+  await expect(app.current).toHaveText('a.mp4');
+});
+
+test('stops from the button', async ({ app }) => {
+  await app.cast();
+  await app.calls();
+  await app.button('Interrompi').click();
+  await expect(app.button('Trasmetti')).toBeVisible();
+  expect(await app.calls()).toEqual(['cast_control chromecast "stop"']);
+});

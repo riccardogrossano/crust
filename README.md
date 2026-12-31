@@ -28,6 +28,6 @@ cambiare lingua dell'audio e velocità dei file che la TV non gestisce. Senza, i
 - `src-tauri/src/media.rs`: server HTTP che espone in rete solo l'ultimo file scelto, su un URL casuale. La TV scarica il file da qui, quindi l'app deve restare aperta.
 - `src-tauri/src/dlna.rs`: ricerca dei dispositivi (SSDP) e comandi DLNA.
 - `src-tauri/src/chromecast.rs`: ricerca dei dispositivi (mDNS) e comandi Google Cast.
-- `src/Preview.tsx`: anteprima e AirPlay, tramite il menu di sistema di WebKit.
+- `src/airplay.ts`: AirPlay, tramite il menu di sistema di WebKit.
 
 I file non vengono convertiti: il formato deve essere supportato dalla TV (MP4 H.264/AAC è il più sicuro).

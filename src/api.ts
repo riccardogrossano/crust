@@ -1,24 +1,36 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { airPlayControl, airPlayLoad, airPlayStatus } from './airplay';
 
 /** Rust also sends the addresses it needs, so always pass the whole object back. */
 export interface Device {
   id: string;
   name: string;
-  kind: 'chromecast' | 'dlna';
+  kind: 'chromecast' | 'dlna' | 'airplay';
 }
 
-export const KINDS = { chromecast: 'Chromecast', dlna: 'DLNA' };
+export const KINDS = {
+  chromecast: 'Chromecast',
+  dlna: 'DLNA',
+  airplay: 'AirPlay',
+};
+
+export const deviceName = ({ name, kind }: Device) =>
+  kind === 'airplay' ? name : `${name} via ${KINDS[kind]}`;
 
 export interface MediaInfo {
   name: string;
   mime: string;
   url: string;
+  /** In seconds, or 0 when unknown. */
+  duration: number;
   /** Language suffix or file name of each one; empty when the file has no suffix. */
   subtitles: string[];
   /** Audio tracks of a video; empty without FFmpeg. */
   audio: string[];
-  /** The audio track of the stereo copy in use, or null for the original file. */
+  /** The audio track of the copy in use, or null for the original file. */
   prepared: number | null;
+  /** Whether that copy is in stereo, so that TVs can change its speed. */
+  stereo: boolean;
 }
 
 export interface Playback {
@@ -50,17 +62,34 @@ export const addSubtitle = (path: string) =>
 /** Null means cancelled. Without a track it goes back to the original file. */
 export const prepareAudio = (
   track: number | null,
+  stereo: boolean,
   onProgress: (progress: number) => void,
 ) =>
   invoke<MediaInfo | null>('prepare_audio', {
     track,
+    stereo,
     onProgress: new Channel<number>(onProgress),
   });
+/** A JPEG, empty when there is none. */
+export const getThumbnail = (time: number) =>
+  invoke<ArrayBuffer>('thumbnail', { time });
 export const cancelPrepare = () => invoke<void>('cancel_prepare');
-export const castLoad = (device: Device, subtitle: number | null, start = 0) =>
-  invoke<void>('cast_load', { device, subtitle, start });
-export const castStatus = (device: Device) =>
-  invoke<Playback | null>('cast_status', { device });
+// AirPlay lives in the page, the other devices in Rust.
+export const castLoad = (
+  device: Device,
+  media: MediaInfo,
+  subtitle: number | null,
+  start: number,
+) =>
+  device.kind === 'airplay'
+    ? airPlayLoad(media.url, start)
+    : invoke<void>('cast_load', { device, subtitle, start });
+export const castStatus = async (device: Device) =>
+  device.kind === 'airplay'
+    ? airPlayStatus()
+    : invoke<Playback | null>('cast_status', { device });
 /** False when the TV cannot change the speed of this media. */
 export const castControl = (device: Device, action: Action) =>
-  invoke<boolean>('cast_control', { device, action });
+  device.kind === 'airplay'
+    ? airPlayControl(action)
+    : invoke<boolean>('cast_control', { device, action });

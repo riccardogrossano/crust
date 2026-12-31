@@ -15,7 +15,10 @@ use device::{Action, Device, Devices, NO_ANSWER, Playback, Protocol};
 use ffmpeg::Preparing;
 use media::{Shared, SharedFile};
 use serde::Serialize;
-use tauri::{Manager, RunEvent, State, async_runtime, ipc::Channel};
+use tauri::{
+    Manager, RunEvent, State, async_runtime,
+    ipc::{Channel, Response},
+};
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -30,10 +33,14 @@ struct MediaInfo {
     name: String,
     mime: String,
     url: String,
+    /// In seconds, or 0 when unknown.
+    duration: f32,
     subtitles: Vec<String>,
     audio: Vec<String>,
     /// The audio track of the copy in use, if any.
     prepared: Option<usize>,
+    /// Whether that copy is in stereo, so that TVs can change its speed.
+    stereo: bool,
 }
 
 impl MediaInfo {
@@ -43,9 +50,11 @@ impl MediaInfo {
             mime: file.mime.clone(),
             // shortcut: AirPlay uses the default route's address; with a full-tunnel VPN the TV cannot reach it
             url: file.url(port, Ipv4Addr::new(8, 8, 8, 8).into())?,
+            duration: file.duration,
             subtitles: labels(file),
             audio: file.audio.iter().map(|track| track.label()).collect(),
             prepared: file.prepared.as_ref().map(|(track, _)| *track),
+            stereo: file.prepared.as_ref().is_some_and(|(_, copy)| copy.stereo),
         })
     }
 }
@@ -100,11 +109,12 @@ fn add_subtitle(path: PathBuf, shared: State<Shared>) -> Result<Vec<String>, Str
     Ok(labels(file))
 }
 
-/// Switches to a copy with one audio track in stereo, or back to the original without `track`.
+/// Switches to a copy with one audio track, or back to the original without `track`.
 /// Returns None when cancelled, also by choosing another file.
 #[tauri::command]
 async fn prepare_audio(
     track: Option<usize>,
+    stereo: bool,
     on_progress: Channel<f32>,
     shared: State<'_, Shared>,
     port: State<'_, MediaPort>,
@@ -123,10 +133,17 @@ async fn prepare_audio(
         };
         let audio = file.audio.get(index).ok_or("Traccia audio non trovata")?;
         let name = format!("{}-{index}", file.token);
-        let prepared = preparing.run(&file.path, audio, file.duration, &name, |progress| {
-            // The window may be gone.
-            let _ = on_progress.send(progress);
-        })?;
+        let prepared = preparing.run(
+            &file.path,
+            audio,
+            stereo,
+            file.duration,
+            &name,
+            |progress| {
+                // The window may be gone.
+                let _ = on_progress.send(progress);
+            },
+        )?;
         Ok::<_, String>(prepared.map(|copy| file.with_prepared(Some((index, Arc::new(copy))))))
     };
     let prepared = async_runtime::spawn_blocking(task)
@@ -143,6 +160,14 @@ async fn prepare_audio(
         }
         _ => Ok(None),
     }
+}
+
+/// A frame of the shared video as JPEG, or nothing without FFmpeg.
+#[tauri::command(async)]
+fn thumbnail(time: f32, shared: State<Shared>) -> Response {
+    let file = shared.lock().unwrap().clone();
+    let image = file.and_then(|file| ffmpeg::thumbnail(&file.path, time));
+    Response::new(image.unwrap_or_default())
 }
 
 #[tauri::command]
@@ -267,6 +292,7 @@ pub fn run() {
             share_file,
             add_subtitle,
             prepare_audio,
+            thumbnail,
             cancel_prepare,
             cast_load,
             cast_status,

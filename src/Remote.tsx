@@ -2,27 +2,29 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   castControl,
   castStatus,
-  KINDS,
+  deviceName,
   type Action,
   type Device,
+  type MediaInfo,
   type Playback,
 } from './api';
 import { Icon } from './Icon';
 import { Select } from './Select';
+import { SeekBar } from './SeekBar';
 import { Slider } from './Slider';
-import { subtitleName } from './subtitles';
+import { SubtitleSelect } from './SubtitleSelect';
 
 interface RemoteProps {
   device: Device;
-  isImage: boolean;
-  subtitles: string[];
+  media: MediaInfo;
   subtitle: number | null;
   onSubtitle: (subtitle: number | null) => void;
   audio: ReactNode;
   onSpeedIgnored: (speed: number) => void;
   onPrevious?: () => void;
   onNext?: () => void;
-  onEnd: (finished: boolean) => void;
+  /** `time` is the last known position. */
+  onEnd: (finished: boolean, time: number) => void;
   onError: (error: unknown) => void;
 }
 
@@ -31,13 +33,9 @@ const SKIP_SECONDS = 10;
 const END_SECONDS = 3;
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
-const clock = (seconds: number) =>
-  new Date(seconds * 1000).toISOString().slice(seconds < 3600 ? 14 : 11, 19);
-
 export function Remote({
   device,
-  isImage,
-  subtitles,
+  media,
   subtitle,
   onSubtitle,
   audio,
@@ -50,7 +48,8 @@ export function Remote({
   const [playback, setPlayback] = useState<Playback>();
   const [busy, setBusy] = useState(false);
   const stopping = useRef(false);
-  const started = useRef(false);
+  const position = useRef(0);
+  const isImage = media.mime.startsWith('image/');
 
   useEffect(() => {
     let timer: number;
@@ -62,20 +61,21 @@ export function Remote({
         const status = await castStatus(device);
         if (!active) return;
         // Many DLNA TVs just stop at the end, without saying why.
-        if (!status) return onEnd(atEnd && !stopping.current);
-        started.current ||= status.time > 0;
+        if (!status) return onEnd(atEnd && !stopping.current, position.current);
+        position.current = status.time || position.current;
         // The TV accepts files it cannot open, then drops them as if they were over.
         if (
           status.finished &&
-          !started.current &&
+          !position.current &&
           !isImage &&
           !stopping.current
         ) {
           onError('La TV non riesce a riprodurre questo file.');
-          return onEnd(false);
+          return onEnd(false, position.current);
         }
         // A photo has no end: it stays on screen until the user moves on.
-        if (status.finished && !isImage) return onEnd(!stopping.current);
+        if (status.finished && !isImage)
+          return onEnd(!stopping.current, position.current);
         failures = 0;
         atEnd =
           device.kind === 'dlna' &&
@@ -87,7 +87,7 @@ export function Remote({
         // A brief network drop must not close the remote while the TV keeps playing.
         if (++failures >= MAX_FAILURES) {
           onError(error);
-          return onEnd(false);
+          return onEnd(false, position.current);
         }
       }
       timer = window.setTimeout(poll, 1000);
@@ -108,7 +108,7 @@ export function Remote({
         onSpeedIgnored(action.speed);
       if (typeof action === 'object' && 'subtitle' in action)
         onSubtitle(action.subtitle);
-      if (action === 'stop') return onEnd(false);
+      if (action === 'stop') return onEnd(false, position.current);
       const status = await castStatus(device);
       if (status && !status.finished) setPlayback(status);
     } catch (error) {
@@ -133,7 +133,7 @@ export function Remote({
       <p className="hint" role="status">
         {!playback
           ? 'Caricamento…'
-          : `${playback.paused && !isImage ? 'In pausa' : 'In riproduzione'} su ${device.name} via ${KINDS[device.kind]}`}
+          : `${playback.paused && !isImage ? 'In pausa' : 'In riproduzione'} su ${deviceName(device)}`}
       </p>
       <button
         className="stop"
@@ -144,12 +144,10 @@ export function Remote({
         Interrompi
       </button>
       {playback && !isImage && playback.duration && (
-        <Slider
-          label="Posizione"
+        <SeekBar
+          media={media}
           value={playback.time}
-          max={playback.duration}
-          step={1}
-          format={time => `${clock(time)} / ${clock(playback.duration ?? 0)}`}
+          duration={playback.duration}
           disabled={busy}
           onCommit={seek => send({ seek })}
         />
@@ -236,22 +234,13 @@ export function Remote({
             )}
           </div>
           {audio}
-          {device.kind === 'chromecast' && subtitles.length > 0 && (
-            <Select
-              label="Sottotitoli"
-              value={String(subtitle ?? '')}
+          {device.kind === 'chromecast' && media.subtitles.length > 0 && (
+            <SubtitleSelect
+              subtitles={media.subtitles}
+              value={subtitle}
               disabled={busy}
-              onChange={value =>
-                void send({ subtitle: value === '' ? null : Number(value) })
-              }
-            >
-              <option value="">Nessuno</option>
-              {subtitles.map((name, i) => (
-                <option key={i} value={i}>
-                  {subtitleName(name)}
-                </option>
-              ))}
-            </Select>
+              onChange={chosen => void send({ subtitle: chosen })}
+            />
           )}
           {playback.speed !== null && (
             <Select

@@ -11,6 +11,19 @@ const extension = (path: string) => path.split('.').pop()!.toLowerCase();
 export const isSupported = (path: string) =>
   SUPPORTED.includes(extension(path));
 
+/** The ones macOS plays by itself, since AirPlay takes nothing else. */
+export const isAirPlayFormat = (path: string) =>
+  !['mkv', 'webm', 'ogg', ...EXTENSIONS.image].includes(extension(path));
+
+/** The message for files that cannot be used, with their extensions. */
+export const unsupported = (paths: string[]) => {
+  const names = paths.filter(path => fileName(path).includes('.'));
+  const extensions = [...new Set(names.map(extension))]
+    .join(', ')
+    .toUpperCase();
+  return `formato non supportato${extensions && ` (${extensions})`}`;
+};
+
 export const fileName = (path: string) => path.split(/[\\/]/).pop()!;
 
 export const fileType = (path: string) => {

@@ -18,7 +18,7 @@
         "minWidth": 600,
         "minHeight": 660,
         "theme": "Dark",
-        "backgroundColor": "#171311",
+        "backgroundColor": "#221c19",
         "titleBarStyle": "Transparent",
         "hiddenTitle": true
       }

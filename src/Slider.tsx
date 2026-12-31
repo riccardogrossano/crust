@@ -1,4 +1,9 @@
-import { useState, type CSSProperties } from 'react';
+import {
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
 
 interface SliderProps {
   label: string;
@@ -8,7 +13,14 @@ interface SliderProps {
   format: (value: number) => string;
   disabled: boolean;
   onCommit: (value: number) => Promise<void>;
+  /** The value under the pointer or being chosen, if any. */
+  onPoint?: (value?: number) => void;
+  /** Shown above the pointed value. */
+  bubble?: ReactNode;
 }
+
+/** Same as the width of the thumb in the style sheet: its center stops at half of it. */
+const THUMB = 16;
 
 export function Slider({
   label,
@@ -18,9 +30,24 @@ export function Slider({
   format,
   disabled,
   onCommit,
+  onPoint,
+  bubble,
 }: SliderProps) {
   const [dragging, setDragging] = useState<number>();
+  const [pointed, setPointed] = useState(0);
   const shown = dragging ?? value;
+
+  const point = (next?: number) => {
+    if (next !== undefined) setPointed(next);
+    onPoint?.(next);
+  };
+
+  const follow = (event: PointerEvent<HTMLInputElement>) => {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const fraction = (event.clientX - left - THUMB / 2) / (width - THUMB);
+    const pointed = Math.min(Math.max(fraction, 0), 1) * max;
+    point(Math.min(Math.round(pointed / step) * step, max));
+  };
 
   // React's onChange fires while dragging; the native event fires once, on release.
   const commitOnRelease = (input: HTMLInputElement | null) => {
@@ -31,20 +58,40 @@ export function Slider({
   };
 
   return (
-    <div className="slider">
-      <input
-        ref={commitOnRelease}
-        type="range"
-        min={0}
-        max={max}
-        step={step}
-        value={shown}
-        aria-label={label}
-        aria-valuetext={format(shown)}
-        disabled={disabled}
-        style={{ '--fill': `${(shown / max) * 100}%` } as CSSProperties}
-        onChange={event => setDragging(event.target.valueAsNumber)}
-      />
+    <div
+      className="slider"
+      style={
+        {
+          '--fill': `${(shown / max) * 100}%`,
+          '--pointed': pointed / max,
+        } as CSSProperties
+      }
+    >
+      <div className="track">
+        <input
+          ref={commitOnRelease}
+          type="range"
+          min={0}
+          max={max}
+          step={step}
+          value={shown}
+          aria-label={label}
+          aria-valuetext={format(shown)}
+          disabled={disabled}
+          onPointerMove={onPoint && follow}
+          onPointerLeave={() => point()}
+          onBlur={() => point()}
+          onChange={event => {
+            setDragging(event.target.valueAsNumber);
+            point(event.target.valueAsNumber);
+          }}
+        />
+        {bubble && (
+          <div className="bubble" aria-hidden="true">
+            {bubble}
+          </div>
+        )}
+      </div>
       <span>{format(shown)}</span>
     </div>
   );

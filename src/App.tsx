@@ -9,44 +9,68 @@ import {
   castStatus,
   getDevices,
   KINDS,
+  deviceName,
   prepareAudio,
   shareFile,
   type Device,
   type MediaInfo,
 } from './api';
 import { AudioSelect } from './AudioSelect';
-import { isSupported, SUPPORTED } from './files';
+import { isAirPlayFormat, isSupported, SUPPORTED, unsupported } from './files';
 import { Icon } from './Icon';
-import { Preview, type AirPlayVideo } from './Preview';
 import { Queue } from './Queue';
 import { Remote } from './Remote';
+import { SeekBar } from './SeekBar';
 import { Screen } from './Screen';
 import { Select } from './Select';
-import { subtitleName } from './subtitles';
+import { SubtitleSelect } from './SubtitleSelect';
+import {
+  AIRPLAY,
+  isAirPlayConnected,
+  setAirPlayFile,
+  showAirPlayMenu,
+  watchAirPlay,
+} from './airplay';
+import logo from '../src-tauri/icons/icon.svg';
 
 const AUTO = 'auto';
-const AIRPLAY = 'airplay';
-const ADD_SUBTITLE = 'add';
 const TARGET_KEY = 'target';
+
+/** Why AirPlay cannot take a file, if so. */
+const airPlayFormatProblem = (media: MediaInfo) => {
+  if (media.prepared !== null) return 'non per le copie preparate';
+  return isAirPlayFormat(media.name) ? undefined : unsupported([media.name]);
+};
+
+/** Why AirPlay cannot be used now, if so. The format comes first: `found` lags behind it. */
+const airPlayProblem = (found: boolean, media?: MediaInfo) => {
+  if (!media) return 'prima apri un file';
+  const problem = airPlayFormatProblem(media);
+  if (problem || found) return problem;
+  return 'WebKitPlaybackTargetAvailabilityEvent' in window
+    ? 'nessuna TV trovata'
+    : 'solo su Mac';
+};
 
 export function App() {
   const [devices, setDevices] = useState<Device[]>([]);
   const [targetId, setTargetId] = useState(
     () => localStorage.getItem(TARGET_KEY) ?? AUTO,
   );
-  const [airPlay, setAirPlay] = useState(false);
-  const video = useRef<AirPlayVideo>(null);
+  const [airPlayFound, setAirPlayFound] = useState(false);
 
   const [files, setFiles] = useState<string[]>([]);
   const [current, setCurrent] = useState<string>();
   const [media, setMedia] = useState<MediaInfo>();
+  /** Where to start from, in seconds. */
+  const [position, setPosition] = useState(0);
   const [subtitle, setSubtitle] = useState<number | null>(null);
   // Kept by name, so the next file of the queue uses the same language.
   const subtitleLabel = useRef<string>(undefined);
 
   const [casting, setCasting] = useState<Device>();
   const [loading, setLoading] = useState(false);
-  /** From 0 to 1 while a stereo copy is being prepared. */
+  /** From 0 to 1 while a copy is being prepared. */
   const [progress, setProgress] = useState<number>();
   /** The speed the TV ignored, while asking whether to prepare a copy. */
   const [wantedSpeed, setWantedSpeed] = useState<number>();
@@ -73,7 +97,13 @@ export function App() {
   }, [showError]);
 
   const chosen = devices.find(({ id }) => id === targetId);
-  const useAirPlay = airPlay && (targetId === AIRPLAY || !devices.length);
+  const problem = airPlayProblem(airPlayFound, media);
+  const airPlay = !problem;
+  // By default Chromecast, which offers the most, then AirPlay, then DLNA.
+  const chromecast = devices.find(({ kind }) => kind === 'chromecast');
+  const automatic = chromecast ?? (airPlay ? undefined : devices[0]);
+  const useAirPlay =
+    airPlay && !chosen && (targetId === AIRPLAY.id || !automatic);
 
   /** Shares one file of the queue, the only one the LAN can reach. */
   const openFile = useCallback(async (path: string) => {
@@ -84,7 +114,8 @@ export function App() {
     setMedia(shared);
     setSubtitle(track);
     setCurrent(path);
-    return track;
+    setPosition(0);
+    return { shared, track };
   }, []);
 
   const preview = useCallback(
@@ -109,7 +140,17 @@ export function App() {
       setLoading(true);
       setCasting(device);
       try {
-        await castLoad(device, path ? await openFile(path) : subtitle);
+        const opened = path ? await openFile(path) : undefined;
+        const file = opened?.shared ?? media;
+        if (!file) return;
+        const problem = airPlayFormatProblem(file);
+        if (device.kind === 'airplay' && problem) throw `AirPlay: ${problem}`;
+        await castLoad(
+          device,
+          file,
+          opened ? opened.track : subtitle,
+          opened ? 0 : position,
+        );
       } catch (e) {
         showError(e);
         setCasting(undefined);
@@ -117,8 +158,22 @@ export function App() {
         setLoading(false);
       }
     },
-    [openFile, showError, subtitle],
+    [media, openFile, position, showError, subtitle],
   );
+
+  useEffect(() => {
+    setAirPlayFile(
+      media && !airPlayFormatProblem(media) ? media.url : undefined,
+    );
+  }, [media]);
+
+  const connected = useRef(() => {});
+  useEffect(() => {
+    connected.current = () => {
+      if (!casting && media) void cast(AIRPLAY);
+    };
+  });
+  useEffect(() => watchAirPlay(setAirPlayFound, () => connected.current()), []);
 
   const openFromQueue = useCallback(
     (path: string) => void (casting ? cast(casting, path) : preview(path)),
@@ -134,13 +189,26 @@ export function App() {
   );
 
   const index = current === undefined ? -1 : files.indexOf(current);
+  // Every tool stays in the menu, so it is clear which ones cannot be used now.
+  const deviceOptions = (kind: 'chromecast' | 'dlna') => {
+    const found = devices.filter(device => device.kind === kind);
+    if (!found.length)
+      return <option disabled>{KINDS[kind]}: nessuna TV trovata</option>;
+    return found.map(({ id, name }) => (
+      <option key={id} value={id}>
+        {name} ({KINDS[kind]})
+      </option>
+    ));
+  };
+
   const previousFile = files[index - 1];
   const nextFile = files[index + 1];
 
   const endCast = useCallback(
-    (finished: boolean) => {
-      if (finished && nextFile) openFromQueue(nextFile);
-      else setCasting(undefined);
+    (finished: boolean, time: number) => {
+      if (finished && nextFile) return openFromQueue(nextFile);
+      setPosition(finished ? 0 : time);
+      setCasting(undefined);
     },
     [nextFile, openFromQueue],
   );
@@ -151,7 +219,8 @@ export function App() {
       const added = paths.filter(
         path => isSupported(path) && !files.includes(path),
       );
-      if (!paths.some(isSupported)) return setError('Formato non supportato');
+      if (!paths.some(isSupported))
+        return setError(`Impossibile aprire: ${unsupported(paths)}`);
       if (!added.length) return;
       setFiles([...files, ...added]);
       if (!current && !loading) void preview(added[0]);
@@ -202,15 +271,19 @@ export function App() {
     setWantedSpeed(undefined);
     setProgress(0);
     try {
-      const prepared = await prepareAudio(track, setProgress);
+      const prepared = await prepareAudio(
+        track,
+        speed !== undefined,
+        setProgress,
+      );
       if (!prepared) return;
       const { casting: device, subtitle: active } = latest.current;
       if (device) setLoading(true);
       setMedia(prepared);
       if (!device) return;
       try {
-        const position = (await castStatus(device))?.time ?? 0;
-        await castLoad(device, active, position);
+        const start = (await castStatus(device))?.time ?? 0;
+        await castLoad(device, prepared, active, start);
         if (speed) await castControl(device, { speed });
       } catch (e) {
         setCasting(undefined);
@@ -229,7 +302,7 @@ export function App() {
     void prepare(track === 0 ? null : track);
 
   const offerSpeed = (speed: number) => {
-    if (media?.audio.length && media.prepared === null) setWantedSpeed(speed);
+    if (media?.audio.length && !media.stereo) setWantedSpeed(speed);
     else setError('La TV non può cambiare la velocità di questo file.');
   };
 
@@ -248,10 +321,9 @@ export function App() {
     }
   };
 
-  // Chromecast comes first in the list: it also offers speed and subtitles.
-  const target = useAirPlay ? undefined : (chosen ?? devices[0]);
-  const automatic = devices[0]
-    ? `${devices[0].name} (auto: ${KINDS[devices[0].kind]})`
+  const target = useAirPlay ? undefined : (chosen ?? automatic);
+  const automaticLabel = automatic
+    ? `${automatic.name} (auto: ${KINDS[automatic.kind]})`
     : airPlay && 'AirPlay (auto)';
 
   const audioSelect = media && (
@@ -265,7 +337,7 @@ export function App() {
   const preparation =
     progress !== undefined ? (
       <div className="notice">
-        <label htmlFor="progress">Preparo l’audio in stereo…</label>
+        <label htmlFor="progress">Preparo il file…</label>
         <progress id="progress" value={progress} />
         <span className="percent">{Math.round(progress * 100)}%</span>
         <button onClick={() => void cancelPrepare()}>Annulla</button>
@@ -280,7 +352,7 @@ export function App() {
           <button onClick={() => setWantedSpeed(undefined)}>No, grazie</button>
           <button
             className="primary"
-            onClick={() => void prepare(0, wantedSpeed)}
+            onClick={() => void prepare(media?.prepared ?? 0, wantedSpeed)}
           >
             Prepara
           </button>
@@ -291,23 +363,24 @@ export function App() {
   return (
     <main className={dropping ? 'dropping' : undefined}>
       <header>
+        <img src={logo} alt="" />
         <h1>Crust</h1>
         <Select
           label="Trasmetti su"
           value={
-            chosen?.id ?? (useAirPlay && targetId === AIRPLAY ? AIRPLAY : AUTO)
+            chosen?.id ??
+            (useAirPlay && targetId === AIRPLAY.id ? AIRPLAY.id : AUTO)
           }
-          disabled={!!casting || !automatic}
+          disabled={!!casting}
           title={casting && 'Interrompi la trasmissione per cambiare TV'}
           onChange={chooseTarget}
         >
-          <option value={AUTO}>{automatic || 'Ricerca delle TV…'}</option>
-          {devices.map(device => (
-            <option key={device.id} value={device.id}>
-              {device.name} ({KINDS[device.kind]})
-            </option>
-          ))}
-          {airPlay && <option value={AIRPLAY}>AirPlay</option>}
+          <option value={AUTO}>{automaticLabel || 'Ricerca delle TV…'}</option>
+          {deviceOptions('chromecast')}
+          <option value={AIRPLAY.id} disabled={!airPlay}>
+            AirPlay{problem && `: ${problem}`}
+          </option>
+          {deviceOptions('dlna')}
         </Select>
         {files.length > 0 && (
           <button onClick={() => void chooseFiles()}>
@@ -324,7 +397,7 @@ export function App() {
         </div>
       )}
 
-      {!automatic && (
+      {!automaticLabel && (
         <p className="hint">
           Se la TV non compare, controlla che sia accesa e sulla stessa rete e
           che il sistema consenta a Crust l’accesso alla rete locale.
@@ -350,22 +423,22 @@ export function App() {
         </section>
       )}
 
-      {media && casting && (
-        <section className="player now" aria-label="Lettore">
-          <Screen key={media.url} media={media} />
+      {media && (
+        <section className="player" aria-label="Lettore">
+          <Screen key={media.url} media={media} on={!!casting} />
           <p className="name">{media.name}</p>
-          {loading ? (
+          {casting && loading && (
             <p className="hint" role="status">
-              Avvio su {casting.name} via {KINDS[casting.kind]}…
+              Avvio su {deviceName(casting)}…
             </p>
-          ) : (
+          )}
+          {casting && !loading && (
             <Remote
               device={casting}
-              isImage={media.mime.startsWith('image/')}
-              subtitles={media.subtitles}
+              media={media}
               subtitle={subtitle}
               onSubtitle={track => chooseSubtitle(track, media.subtitles)}
-              audio={audioSelect}
+              audio={casting.kind !== 'airplay' && audioSelect}
               onSpeedIgnored={offerSpeed}
               onPrevious={
                 previousFile ? () => openFromQueue(previousFile) : undefined
@@ -375,58 +448,48 @@ export function App() {
               onError={showError}
             />
           )}
-          {preparation}
-        </section>
-      )}
-
-      {media && !casting && (
-        <section className="player" aria-label="Anteprima">
-          <Preview
-            key={media.url}
-            media={media}
-            video={video}
-            onAirPlay={setAirPlay}
-          />
-          <div className="send">
-            <p className="name">{media.name}</p>
-            {audioSelect}
-            {target?.kind === 'chromecast' &&
-              media.mime.startsWith('video/') && (
-                <Select
-                  label="Sottotitoli"
-                  value={String(subtitle ?? '')}
-                  disabled={loading}
-                  onChange={value => {
-                    if (value === ADD_SUBTITLE) void openSubtitle();
-                    else
-                      chooseSubtitle(
-                        value === '' ? null : Number(value),
-                        media.subtitles,
-                      );
-                  }}
-                >
-                  <option value="">Nessuno</option>
-                  {media.subtitles.map((name, i) => (
-                    <option key={i} value={i}>
-                      {subtitleName(name)}
-                    </option>
-                  ))}
-                  <option value={ADD_SUBTITLE}>Scegli un file…</option>
-                </Select>
+          {!casting && (
+            <>
+              <button
+                className="primary action"
+                disabled={loading || (!target && !useAirPlay)}
+                onClick={() => {
+                  if (target) void cast(target);
+                  else if (isAirPlayConnected()) void cast(AIRPLAY);
+                  else showAirPlayMenu();
+                }}
+              >
+                <Icon name={useAirPlay ? 'airplay' : 'tv'} />
+                Trasmetti
+              </button>
+              {media.duration > 0 && (
+                <>
+                  <p className="hint">Scegli da dove iniziare</p>
+                  <SeekBar
+                    key={media.url}
+                    media={media}
+                    value={position}
+                    duration={media.duration}
+                    disabled={loading}
+                    onCommit={async time => setPosition(time)}
+                  />
+                </>
               )}
-            <button
-              className="primary"
-              disabled={loading || (!target && !useAirPlay)}
-              onClick={() =>
-                target
-                  ? void cast(target)
-                  : video.current?.webkitShowPlaybackTargetPicker?.()
-              }
-            >
-              <Icon name={useAirPlay ? 'airplay' : 'tv'} />
-              Trasmetti
-            </button>
-          </div>
+              <div className="options">
+                {audioSelect}
+                {target?.kind === 'chromecast' &&
+                  media.mime.startsWith('video/') && (
+                    <SubtitleSelect
+                      subtitles={media.subtitles}
+                      value={subtitle}
+                      disabled={loading}
+                      onChange={track => chooseSubtitle(track, media.subtitles)}
+                      onAdd={() => void openSubtitle()}
+                    />
+                  )}
+              </div>
+            </>
+          )}
           {preparation}
         </section>
       )}
