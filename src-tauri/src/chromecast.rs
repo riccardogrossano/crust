@@ -115,6 +115,7 @@ pub fn load(
     file: &SharedFile,
     url: String,
     subtitle: Option<usize>,
+    start: f32,
     deadline: Instant,
 ) -> Result<(), String> {
     let device = connect(ip, port)?;
@@ -154,6 +155,7 @@ pub fn load(
                 "type": "LOAD",
                 "sessionId": app.session_id,
                 "autoplay": true,
+                "currentTime": start,
                 // Otherwise the TV keeps the speed of the previous file.
                 "playbackRate": 1,
                 "activeTrackIds": active_tracks(subtitle),
@@ -268,10 +270,29 @@ fn is_applied(wanted: f32, measured: f32) -> bool {
     (measured - wanted).abs() < (wanted - 1.0).abs() / 2.0
 }
 
-pub fn control(ip: IpAddr, port: u16, action: Action, deadline: Instant) -> Result<(), String> {
+/// Closes the receiver app, unless it is showing something else than our media.
+pub fn stop_ours(ip: IpAddr, port: u16, token: &str) -> Result<(), String> {
+    let device = connect(ip, port)?;
+    let Some((app, Some(entry), _)) = session(&device)? else {
+        return Ok(());
+    };
+    if entry
+        .media
+        .is_some_and(|media| media.content_id.contains(token))
+    {
+        device
+            .receiver
+            .stop_app(app.session_id.as_str())
+            .map_err(text)?;
+    }
+    Ok(())
+}
+
+/// Returns false when the TV cannot change the speed of this media.
+pub fn control(ip: IpAddr, port: u16, action: Action, deadline: Instant) -> Result<bool, String> {
     let device = connect(ip, port)?;
     let Some((app, entry, _)) = session(&device)? else {
-        return Ok(());
+        return Ok(true);
     };
     check(deadline)?;
     let to = app.transport_id.as_str();
@@ -295,20 +316,21 @@ pub fn control(ip: IpAddr, port: u16, action: Action, deadline: Instant) -> Resu
             set(rate)?;
             // A paused media has no speed to measure.
             if rate == 1.0 || !matches!(e.player_state, PlayerState::Playing) {
-                return Ok(());
+                return Ok(true);
             }
             if is_applied(rate, measure_speed(&device, to)?) {
-                return Ok(());
+                return Ok(true);
             }
             set(1.0)?;
-            return Err("La TV non può cambiare la velocità di questo file. Di solito dipende dall'audio, per esempio AC3 o DTS".into());
+            return Ok(false);
         }
         (Action::Subtitle(subtitle), Some(e)) => {
             let message = json!({ "type": "EDIT_TRACKS_INFO", "mediaSessionId": e.media_session_id, "activeTrackIds": active_tracks(subtitle) });
-            return request(&device, message).map(drop);
+            return request(&device, message).map(|_| true);
         }
         (_, None) => Ok(()),
     }
+    .map(|()| true)
     .map_err(text)
 }
 

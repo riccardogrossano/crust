@@ -3,13 +3,18 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   addSubtitle,
+  cancelPrepare,
+  castControl,
   castLoad,
+  castStatus,
   getDevices,
   KINDS,
+  prepareAudio,
   shareFile,
   type Device,
   type MediaInfo,
 } from './api';
+import { AudioSelect } from './AudioSelect';
 import { isSupported, SUPPORTED } from './files';
 import { Icon } from './Icon';
 import { Preview, type AirPlayVideo } from './Preview';
@@ -41,6 +46,15 @@ export function App() {
 
   const [casting, setCasting] = useState<Device>();
   const [loading, setLoading] = useState(false);
+  /** From 0 to 1 while a stereo copy is being prepared. */
+  const [progress, setProgress] = useState<number>();
+  /** The speed the TV ignored, while asking whether to prepare a copy. */
+  const [wantedSpeed, setWantedSpeed] = useState<number>();
+  // Preparing takes long: what was on when it started may have changed.
+  const latest = useRef({ casting, subtitle });
+  useEffect(() => {
+    latest.current = { casting, subtitle };
+  });
   const [dropping, setDropping] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -66,6 +80,7 @@ export function App() {
     const shared = await shareFile(path);
     const match = shared.subtitles.indexOf(subtitleLabel.current ?? '?');
     const track = match < 0 ? null : match;
+    setWantedSpeed(undefined);
     setMedia(shared);
     setSubtitle(track);
     setCurrent(path);
@@ -181,6 +196,43 @@ export function App() {
     }
   };
 
+  /** Switches the audio track; while casting, goes on from the same point. */
+  const prepare = async (track: number | null, speed?: number) => {
+    setError(undefined);
+    setWantedSpeed(undefined);
+    setProgress(0);
+    try {
+      const prepared = await prepareAudio(track, setProgress);
+      if (!prepared) return;
+      const { casting: device, subtitle: active } = latest.current;
+      if (device) setLoading(true);
+      setMedia(prepared);
+      if (!device) return;
+      try {
+        const position = (await castStatus(device))?.time ?? 0;
+        await castLoad(device, active, position);
+        if (speed) await castControl(device, { speed });
+      } catch (e) {
+        setCasting(undefined);
+        throw e;
+      }
+    } catch (e) {
+      showError(e);
+    } finally {
+      setProgress(undefined);
+      setLoading(false);
+    }
+  };
+
+  const chooseAudio = (track: number) =>
+    // The first track is the one TVs play from the original file.
+    void prepare(track === 0 ? null : track);
+
+  const offerSpeed = (speed: number) => {
+    if (media?.audio.length && media.prepared === null) setWantedSpeed(speed);
+    else setError('La TV non può cambiare la velocità di questo file.');
+  };
+
   const openSubtitle = async () => {
     setError(undefined);
     try {
@@ -199,8 +251,42 @@ export function App() {
   // Chromecast comes first in the list: it also offers speed and subtitles.
   const target = useAirPlay ? undefined : (chosen ?? devices[0]);
   const automatic = devices[0]
-    ? `${devices[0].name} (automatico: ${KINDS[devices[0].kind]})`
-    : airPlay && 'AirPlay (automatico)';
+    ? `${devices[0].name} (auto: ${KINDS[devices[0].kind]})`
+    : airPlay && 'AirPlay (auto)';
+
+  const audioSelect = media && (
+    <AudioSelect
+      media={media}
+      disabled={loading || progress !== undefined}
+      onChange={chooseAudio}
+    />
+  );
+
+  const preparation =
+    progress !== undefined ? (
+      <div className="notice">
+        <label htmlFor="progress">Preparo l’audio in stereo…</label>
+        <progress id="progress" value={progress} />
+        <span className="percent">{Math.round(progress * 100)}%</span>
+        <button onClick={() => void cancelPrepare()}>Annulla</button>
+      </div>
+    ) : (
+      wantedSpeed !== undefined && (
+        <div className="notice" role="status">
+          <p>
+            Con questo audio la TV non può cambiare velocità. Crust può
+            prepararne una copia in stereo: intanto la visione continua.
+          </p>
+          <button onClick={() => setWantedSpeed(undefined)}>No, grazie</button>
+          <button
+            className="primary"
+            onClick={() => void prepare(0, wantedSpeed)}
+          >
+            Prepara
+          </button>
+        </div>
+      )
+    );
 
   return (
     <main className={dropping ? 'dropping' : undefined}>
@@ -279,6 +365,8 @@ export function App() {
               subtitles={media.subtitles}
               subtitle={subtitle}
               onSubtitle={track => chooseSubtitle(track, media.subtitles)}
+              audio={audioSelect}
+              onSpeedIgnored={offerSpeed}
               onPrevious={
                 previousFile ? () => openFromQueue(previousFile) : undefined
               }
@@ -287,6 +375,7 @@ export function App() {
               onError={showError}
             />
           )}
+          {preparation}
         </section>
       )}
 
@@ -300,6 +389,7 @@ export function App() {
           />
           <div className="send">
             <p className="name">{media.name}</p>
+            {audioSelect}
             {target?.kind === 'chromecast' &&
               media.mime.startsWith('video/') && (
                 <Select
@@ -337,6 +427,7 @@ export function App() {
               Trasmetti
             </button>
           </div>
+          {preparation}
         </section>
       )}
     </main>

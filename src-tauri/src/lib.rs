@@ -7,17 +7,23 @@ mod media;
 use std::{
     net::Ipv4Addr,
     path::PathBuf,
+    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
 use device::{Action, Device, Devices, NO_ANSWER, Playback, Protocol};
+use ffmpeg::Preparing;
 use media::{Shared, SharedFile};
 use serde::Serialize;
-use tauri::{Manager, RunEvent, State, async_runtime};
+use tauri::{Manager, RunEvent, State, async_runtime, ipc::Channel};
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 
 struct MediaPort(u16);
+
+/// The device in use and the token of what it plays, to stop it when the app closes.
+#[derive(Default)]
+struct Casting(Mutex<Option<(Device, String)>>);
 
 #[derive(Serialize)]
 struct MediaInfo {
@@ -25,6 +31,23 @@ struct MediaInfo {
     mime: String,
     url: String,
     subtitles: Vec<String>,
+    audio: Vec<String>,
+    /// The audio track of the copy in use, if any.
+    prepared: Option<usize>,
+}
+
+impl MediaInfo {
+    fn new(file: &SharedFile, port: u16) -> Result<Self, String> {
+        Ok(Self {
+            name: file.name(),
+            mime: file.mime.clone(),
+            // shortcut: AirPlay uses the default route's address; with a full-tunnel VPN the TV cannot reach it
+            url: file.url(port, Ipv4Addr::new(8, 8, 8, 8).into())?,
+            subtitles: labels(file),
+            audio: file.audio.iter().map(|track| track.label()).collect(),
+            prepared: file.prepared.as_ref().map(|(track, _)| *track),
+        })
+    }
 }
 
 fn labels(file: &SharedFile) -> Vec<String> {
@@ -59,16 +82,11 @@ fn share_file(
     path: PathBuf,
     shared: State<Shared>,
     port: State<MediaPort>,
+    preparing: State<Arc<Preparing>>,
 ) -> Result<MediaInfo, String> {
+    preparing.cancel();
     let file = SharedFile::new(path)?;
-    // shortcut: AirPlay uses the default route's address; with a full-tunnel VPN the TV cannot reach it
-    let url = file.url(port.0, Ipv4Addr::new(8, 8, 8, 8).into())?;
-    let info = MediaInfo {
-        name: file.name(),
-        mime: file.mime.clone(),
-        url,
-        subtitles: labels(&file),
-    };
+    let info = MediaInfo::new(&file, port.0)?;
     *shared.lock().unwrap() = Some(file);
     Ok(info)
 }
@@ -82,12 +100,64 @@ fn add_subtitle(path: PathBuf, shared: State<Shared>) -> Result<Vec<String>, Str
     Ok(labels(file))
 }
 
+/// Switches to a copy with one audio track in stereo, or back to the original without `track`.
+/// Returns None when cancelled, also by choosing another file.
+#[tauri::command]
+async fn prepare_audio(
+    track: Option<usize>,
+    on_progress: Channel<f32>,
+    shared: State<'_, Shared>,
+    port: State<'_, MediaPort>,
+    preparing: State<'_, Arc<Preparing>>,
+) -> Result<Option<MediaInfo>, String> {
+    let file = shared
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or("Scegli prima un file")?;
+    let token = file.token.clone();
+    let preparing = preparing.inner().clone();
+    let task = move || {
+        let Some(index) = track else {
+            return Ok(Some(file.with_prepared(None)));
+        };
+        let audio = file.audio.get(index).ok_or("Traccia audio non trovata")?;
+        let name = format!("{}-{index}", file.token);
+        let prepared = preparing.run(&file.path, audio, file.duration, &name, |progress| {
+            // The window may be gone.
+            let _ = on_progress.send(progress);
+        })?;
+        Ok::<_, String>(prepared.map(|copy| file.with_prepared(Some((index, Arc::new(copy))))))
+    };
+    let prepared = async_runtime::spawn_blocking(task)
+        .await
+        .map_err(|e| e.to_string())??;
+    let mut shared = shared.lock().unwrap();
+    match (prepared, shared.as_mut()) {
+        (Some(mut file), Some(current)) if current.token == token => {
+            // Some may have been added in the meantime.
+            file.subtitles = current.subtitles.clone();
+            let info = MediaInfo::new(&file, port.0)?;
+            *current = file;
+            Ok(Some(info))
+        }
+        _ => Ok(None),
+    }
+}
+
+#[tauri::command]
+fn cancel_prepare(preparing: State<Arc<Preparing>>) {
+    preparing.cancel();
+}
+
 #[tauri::command]
 async fn cast_load(
     device: Device,
     subtitle: Option<usize>,
+    start: f32,
     shared: State<'_, Shared>,
     media_port: State<'_, MediaPort>,
+    casting: State<'_, Casting>,
 ) -> Result<(), String> {
     let file = shared
         .lock()
@@ -95,14 +165,18 @@ async fn cast_load(
         .clone()
         .ok_or("Scegli prima un file")?;
     let media_port = media_port.0;
+    *casting.0.lock().unwrap() = Some((device.clone(), file.token.clone()));
     with_timeout(move |deadline| match device.protocol {
         Protocol::Chromecast { ip, port } => {
             let url = file.url(media_port, ip)?;
-            chromecast::load(ip, port, &file, url, subtitle, deadline)
+            chromecast::load(ip, port, &file, url, subtitle, start, deadline)
         }
         Protocol::Dlna {
             ip, av_transport, ..
-        } => dlna::load(&av_transport, &file, &file.url(media_port, ip)?, deadline),
+        } => {
+            let url = file.url(media_port, ip)?;
+            dlna::load(&av_transport, &file, &url, start, deadline)
+        }
     })
     .await
 }
@@ -110,9 +184,9 @@ async fn cast_load(
 #[tauri::command]
 async fn cast_status(
     device: Device,
-    shared: State<'_, Shared>,
+    casting: State<'_, Casting>,
 ) -> Result<Option<Playback>, String> {
-    let token = shared.lock().unwrap().as_ref().map(|f| f.token.clone());
+    let token = casting.0.lock().unwrap().as_ref().map(|c| c.1.clone());
     with_timeout(move |_| match device.protocol {
         Protocol::Chromecast { ip, port } => chromecast::status(ip, port),
         Protocol::Dlna {
@@ -129,8 +203,13 @@ async fn cast_status(
 }
 
 #[tauri::command]
-async fn cast_control(device: Device, action: Action) -> Result<(), String> {
-    with_timeout(move |deadline| match device.protocol {
+async fn cast_control(
+    device: Device,
+    action: Action,
+    casting: State<'_, Casting>,
+) -> Result<bool, String> {
+    let stop = matches!(action, Action::Stop);
+    let applied = with_timeout(move |deadline| match device.protocol {
         Protocol::Chromecast { ip, port } => chromecast::control(ip, port, action, deadline),
         Protocol::Dlna {
             av_transport,
@@ -138,7 +217,28 @@ async fn cast_control(device: Device, action: Action) -> Result<(), String> {
             ..
         } => dlna::control(&av_transport, &rendering_control, action, deadline),
     })
-    .await
+    .await?;
+    if stop {
+        casting.0.lock().unwrap().take();
+    }
+    Ok(applied)
+}
+
+/// The TV downloads the media from this app, so it cannot go on without it.
+fn stop_casting(casting: &Casting) {
+    let Some((device, token)) = casting.0.lock().unwrap().take() else {
+        return;
+    };
+    let (done, wait) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = match device.protocol {
+            Protocol::Chromecast { ip, port } => chromecast::stop_ours(ip, port, &token),
+            Protocol::Dlna { av_transport, .. } => dlna::stop_ours(&av_transport, &token),
+        };
+        let _ = done.send(());
+    });
+    // The app must close even if the TV does not answer.
+    let _ = wait.recv_timeout(Duration::from_secs(4));
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -146,6 +246,9 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            ffmpeg::clean();
+            app.manage(Casting::default());
+            app.manage(Arc::new(Preparing::default()));
             let shared = Shared::default();
             let listener =
                 async_runtime::block_on(tokio::net::TcpListener::bind((Ipv4Addr::UNSPECIFIED, 0)))?;
@@ -163,6 +266,8 @@ pub fn run() {
             devices,
             share_file,
             add_subtitle,
+            prepare_audio,
+            cancel_prepare,
             cast_load,
             cast_status,
             cast_control
@@ -171,8 +276,11 @@ pub fn run() {
         .expect("error while running tauri application")
         .run(|app, event| {
             if let RunEvent::Exit = event {
-                // Deletes the extracted subtitles, since nothing is dropped at exit.
+                stop_casting(&app.state::<Casting>());
+                app.state::<Arc<Preparing>>().cancel();
+                // Stops the extraction of subtitles, since nothing is dropped at exit.
                 app.state::<Shared>().lock().unwrap().take();
+                ffmpeg::clean();
             }
         });
 }

@@ -187,7 +187,13 @@ fn is_stopped(state: &str) -> bool {
     matches!(state, "STOPPED" | "NO_MEDIA_PRESENT")
 }
 
-pub fn load(url: &str, file: &SharedFile, media: &str, deadline: Instant) -> Result<(), String> {
+pub fn load(
+    url: &str,
+    file: &SharedFile,
+    media: &str,
+    start: f32,
+    deadline: Instant,
+) -> Result<(), String> {
     let class = match file.mime.split('/').next() {
         Some("image") => "object.item.imageItem.photo",
         Some("audio") => "object.item.audioItem.musicTrack",
@@ -216,7 +222,11 @@ pub fn load(url: &str, file: &SharedFile, media: &str, deadline: Instant) -> Res
     loop {
         let state = transport_state(url)?;
         if state == "PLAYING" {
-            return Ok(());
+            return if start > 0.0 {
+                seek(url, start)
+            } else {
+                Ok(())
+            };
         }
         if opening && is_stopped(&state) {
             return Err(
@@ -276,12 +286,28 @@ fn seconds(text: &str) -> Option<f32> {
     })
 }
 
+fn seek(url: &str, time: f32) -> Result<(), String> {
+    let time = time.max(0.0) as u32;
+    let target = format!("{}:{:02}:{:02}", time / 3600, time / 60 % 60, time % 60);
+    let arguments = format!("<Unit>REL_TIME</Unit><Target>{target}</Target>");
+    call(url, AV_TRANSPORT, "Seek", &arguments).map(drop)
+}
+
+/// Stops the TV, unless it is playing something else than our media.
+pub fn stop_ours(url: &str, token: &str) -> Result<(), String> {
+    let position = call(url, AV_TRANSPORT, "GetPositionInfo", "")?;
+    if tag(&position, "TrackURI").is_some_and(|uri| uri.contains(token)) {
+        call(url, AV_TRANSPORT, "Stop", "")?;
+    }
+    Ok(())
+}
+
 pub fn control(
     av_transport: &str,
     rendering_control: &str,
     action: Action,
     deadline: Instant,
-) -> Result<(), String> {
+) -> Result<bool, String> {
     check(deadline)?;
     let transport = |name, arguments: &str| call(av_transport, AV_TRANSPORT, name, arguments);
     let rendering = |name, arguments: String| {
@@ -292,14 +318,7 @@ pub fn control(
         Action::Play => transport("Play", "<Speed>1</Speed>"),
         Action::Pause => transport("Pause", ""),
         Action::Stop => transport("Stop", ""),
-        Action::Seek(time) => {
-            let time = time.max(0.0) as u32;
-            let target = format!("{}:{:02}:{:02}", time / 3600, time / 60 % 60, time % 60);
-            transport(
-                "Seek",
-                &format!("<Unit>REL_TIME</Unit><Target>{target}</Target>"),
-            )
-        }
+        Action::Seek(time) => return seek(av_transport, time).map(|()| true),
         // shortcut: assumes the usual 0-100 range; read it from the device if a TV uses another
         Action::Volume(level) => rendering(
             "SetVolume",
@@ -316,7 +335,7 @@ pub fn control(
             return Err("Non disponibile con DLNA".into());
         }
     }
-    .map(drop)
+    .map(|_| true)
 }
 
 #[cfg(test)]
@@ -414,7 +433,7 @@ mod tests {
         let deadline = || Instant::now() + Duration::from_secs(5);
 
         let (url, tv) = fake(&["STOPPED", "STOPPED", "TRANSITIONING", "PLAYING"], "");
-        load(&url, &file, "http://mac/token.mkv", deadline()).unwrap();
+        load(&url, &file, "http://mac/token.mkv", 0.0, deadline()).unwrap();
         let sent = tv.lock().unwrap().requests.join("\n");
         assert!(sent.contains("<CurrentURI>http://mac/token.mkv</CurrentURI>"));
         // Escaped once for the metadata and once for the message around it.
@@ -422,7 +441,19 @@ mod tests {
         assert!(sent.contains("http-get:*:video/x-matroska:DLNA.ORG_OP=01"));
 
         let (url, _) = fake(&["STOPPED", "TRANSITIONING", "STOPPED"], "");
-        assert!(load(&url, &file, "http://mac/token.mkv", deadline()).is_err());
+        assert!(load(&url, &file, "http://mac/token.mkv", 0.0, deadline()).is_err());
+    }
+
+    #[test]
+    fn closing_stops_only_our_media() {
+        let stopped = |position| {
+            let (url, tv) = fake(&["PLAYING"], position);
+            stop_ours(&url, "token").unwrap();
+            let requests = tv.lock().unwrap().requests.join("");
+            requests.contains("u:Stop")
+        };
+        assert!(stopped("<TrackURI>http://mac/token.mkv</TrackURI>"));
+        assert!(!stopped("<TrackURI>http://other/film.mkv</TrackURI>"));
     }
 
     #[test]

@@ -68,7 +68,7 @@ header h1 {
 }
 
 header .select {
-  flex: 0 1 260px;
+  flex: 0 1 280px;
 }
 
 /* The menu is alone in the bar: its label is for screen readers. */
@@ -426,7 +426,8 @@ button.quiet {
 
 .now > .slider,
 .now > .transport,
-.now > .options {
+.now > .options,
+.now > .notice {
   grid-column: 1 / -1;
 }
 
@@ -469,6 +470,7 @@ button.quiet {
 
 /* Same height as the menus next to it. */
 .volume {
+  flex-basis: 180px;
   height: 44px;
 }
 
@@ -485,6 +487,57 @@ button.quiet {
   align-items: center;
   justify-content: center;
   gap: 12px;
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 16px;
+  border-radius: 12px;
+  background: var(--raised);
+  font-size: 14px;
+}
+
+.notice p,
+.notice progress {
+  flex: 1;
+}
+
+.notice button:not(.primary) {
+  background: var(--raised-hover);
+}
+
+.percent {
+  min-width: 4ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+progress {
+  height: 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  background: var(--line);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--line);
+}
+
+progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.options {
+  flex-wrap: wrap;
+}
+
+.options .select {
+  flex-basis: 130px;
 }
 
 .volume {

@@ -19,7 +19,7 @@ cd src-tauri && cargo test --lib && cargo clippy --all-targets && cargo fmt --ch
 - `src-tauri/src/media.rs`: server HTTP da cui la TV scarica il file. Espone alla LAN solo l'ultimo file scelto e i suoi sottotitoli, dietro un token casuale: non allargare questa superficie
 - `src-tauri/src/device.rs`: tipi comuni a Chromecast e DLNA
 - `src-tauri/src/dlna.rs`: ricerca SSDP e comandi UPnP (SOAP su HTTP, con `ureq`)
-- `src-tauri/src/ffmpeg.rs`: sottotitoli dentro il video, estratti con `ffmpeg` (facoltativo)
+- `src-tauri/src/ffmpeg.rs`: tutto ciò che usa `ffmpeg` (facoltativo): tracce, sottotitoli incorporati, copia con audio stereo
 - `src-tauri/src/chromecast.rs`: ricerca mDNS e comandi Google Cast (`rust_cast`)
 - `src/api.ts`: unico punto che chiama `invoke`; i tipi rispecchiano le struct Rust
 - `src/App.tsx`: stato dell'app. TV in alto, coda al centro, lettore sempre in basso (anteprima, o telecomando mentre si trasmette)
@@ -27,6 +27,7 @@ cd src-tauri && cargo test --lib && cargo clippy --all-targets && cargo fmt --ch
 - `src/Preview.tsx`: anteprima e AirPlay
 - `src/Remote.tsx`: telecomando per Chromecast e DLNA, legge lo stato ogni secondo
 - `src/Screen.tsx`: schermo TV mostrato durante la trasmissione; `src/Icon.tsx`: icone SVG, stesso tratto per tutte
+- `src/AudioSelect.tsx`: lingua dell'audio
 - `src/Select.tsx`: menu a tendina; `src/subtitles.ts`: nome della lingua dal suffisso del file
 - `src/Slider.tsx`: cursore per posizione e volume, invia il valore solo al rilascio
 
@@ -40,10 +41,11 @@ cd src-tauri && cargo test --lib && cargo clippy --all-targets && cargo fmt --ch
 - **Sottotitoli e velocità** usano messaggi Cast grezzi (`broadcast_message`), perché `rust_cast` non li offre. I sottotitoli sono file `.srt`/`.vtt` accanto al video (`film.it.srt`), scelti a mano o incorporati; gli `.srt` diventano WebVTT al volo. Con AirPlay non ci sono.
 - **Velocità**: con audio AC3 il BRAVIA accetta il comando e dichiara la nuova velocità, ma resta a 1×. Per questo `control` misura l'avanzamento per circa 4 s e, se non cambia, torna a 1× con un errore. Ogni `LOAD` riparte da 1×, altrimenti resta quella del file precedente.
 - **Sottotitoli incorporati**: `ffmpeg` li estrae in una cartella temporanea appena si apre il file; quelli a immagini (PGS) sono esclusi. L'app aperta dal Finder non ha il PATH del terminale: per questo si cercano anche le cartelle di Homebrew.
-- La lingua dell'audio non si può cambiare: il ricevitore Chromecast standard usa la prima traccia di un MP4.
+- **Lingua dell'audio e velocità con AC3**: Chromecast usa sempre la prima traccia. `prepare_audio` crea una copia MKV con il video identico e la traccia scelta in AAC stereo (80 s per un film di 2 h 52), poi `App.tsx` riprende dallo stesso punto. Copie e sottotitoli stanno in `crust-media` nella cartella temporanea, svuotata all'avvio e alla chiusura. Non usare lì l'identificativo dell'app: è la cartella di WebKit.
+- **Alla chiusura** Crust ferma la TV, solo se sta ancora riproducendo il nostro file (`stop_ours`), e aspetta al massimo 4 s.
 - **TV automatica**: usa la prima TV trovata, via Chromecast se c'è, altrimenti via DLNA. Una scelta esplicita resta in `localStorage`. Durante la trasmissione la coda resta sullo stesso dispositivo.
 - La coda sta solo nel frontend: ogni passaggio condivide un file alla volta. Avanza da sola solo a riproduzione completata, mai se la TV è passata ad altro; le foto avanzano solo a mano.
-- I file non vengono convertiti. WebKit e AirPlay non aprono gli MKV.
+- Il video non viene mai ricodificato. WebKit e AirPlay non aprono gli MKV.
 
 ## Trappole
 
@@ -66,6 +68,7 @@ Provati su un Sony BRAVIA: invio Chromecast, pausa, salto, ripresa e stop (dal c
 
 - Provati sul BRAVIA dal codice Rust: volume, muto e fine riproduzione (che fa avanzare la coda). Pulsanti, coda e trascinamento provati solo con una TV simulata.
 - Sottotitoli e velocità: provati sul BRAVIA dal codice Rust (la TV scarica i file e accetta i comandi; resa a schermo non verificata). I pulsanti e i salti di 10 secondi solo con una TV simulata.
+- Provati sul BRAVIA dal codice Rust, con H.265 a 10 bit: copia stereo in un'altra lingua, ripresa dal punto, velocità sulla copia, sottotitoli incorporati (scaricati, resa a schermo non verificata), `stop_ours`. Dall'interfaccia solo con una TV simulata.
 - Non provati: Windows, Linux, foto e musica su Chromecast.
 - Da indagare: qualche comando Chromecast sembra rispondere lentamente, non si sa quale.
 - DLNA: provati sul BRAVIA dal codice Rust con un MKV H.264/AAC avvio, pausa, salto, volume, muto, fine e passaggio da Chromecast. Pulsanti e coda solo con una TV simulata.

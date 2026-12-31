@@ -14,7 +14,7 @@ use axum::{
 };
 use tower_http::services::ServeFile;
 
-use crate::ffmpeg::{self, Extraction};
+use crate::ffmpeg::{self, Extraction, Prepared, Track};
 
 /// Tells DLNA devices that they can jump to any point; without it they refuse to seek.
 pub const DLNA_FEATURES: &str =
@@ -26,6 +26,11 @@ pub struct SharedFile {
     pub path: PathBuf,
     pub mime: String,
     pub subtitles: Vec<Subtitle>,
+    pub audio: Vec<Track>,
+    /// In seconds, or 0 when unknown.
+    pub duration: f32,
+    /// The copy to send instead of the original, and the audio track it has.
+    pub prepared: Option<(usize, Arc<Prepared>)>,
 }
 
 #[derive(Clone)]
@@ -60,29 +65,43 @@ impl SharedFile {
         if !path.is_file() {
             return Err("File non trovato".into());
         }
-        let extension = path.extension().unwrap_or_default().to_string_lossy();
-        // RandomState is seeded by the OS, so the token cannot be guessed.
-        let token = format!(
-            "{:016x}{:016x}.{extension}",
-            RandomState::new().hash_one(0),
-            RandomState::new().hash_one(1)
-        );
-        let mime = mime_guess::from_path(&path)
-            .first_or_octet_stream()
-            .to_string();
-        let subtitles = if mime.starts_with("video/") {
+        let token = new_token(&path);
+        let mime = mime_of(&path);
+        let (subtitles, probe) = if mime.starts_with("video/") {
+            let probe = ffmpeg::probe(&path);
             let mut subtitles = find_subtitles(&path);
-            subtitles.extend(embedded_subtitles(&path, &token));
-            subtitles
+            subtitles.extend(embedded_subtitles(&path, &probe.subtitles, &token));
+            (subtitles, probe)
         } else {
-            Vec::new()
+            Default::default()
         };
         Ok(Self {
             token,
             path,
             mime,
             subtitles,
+            audio: probe.audio,
+            duration: probe.duration,
+            prepared: None,
         })
+    }
+
+    /// The same file, sent from another copy. The new address keeps the TV from mixing the two.
+    pub fn with_prepared(&self, prepared: Option<(usize, Arc<Prepared>)>) -> Self {
+        let mut file = Self {
+            prepared,
+            ..self.clone()
+        };
+        file.token = new_token(file.served());
+        file.mime = mime_of(file.served());
+        file
+    }
+
+    fn served(&self) -> &std::path::Path {
+        match &self.prepared {
+            Some((_, prepared)) => &prepared.path,
+            None => &self.path,
+        }
     }
 
     pub fn name(&self) -> String {
@@ -107,6 +126,22 @@ impl SharedFile {
         let ip = local_ip(reachable_from).map_err(|e| format!("Rete non disponibile: {e}"))?;
         Ok(format!("http://{ip}:{port}/{}", self.token))
     }
+}
+
+fn mime_of(path: &std::path::Path) -> String {
+    mime_guess::from_path(path)
+        .first_or_octet_stream()
+        .to_string()
+}
+
+fn new_token(path: &std::path::Path) -> String {
+    let extension = path.extension().unwrap_or_default().to_string_lossy();
+    // RandomState is seeded by the OS, so the token cannot be guessed.
+    format!(
+        "{:016x}{:016x}.{extension}",
+        RandomState::new().hash_one(0),
+        RandomState::new().hash_one(1)
+    )
 }
 
 fn is_subtitle(path: &std::path::Path) -> bool {
@@ -143,23 +178,19 @@ fn find_subtitles(video: &std::path::Path) -> Vec<Subtitle> {
 }
 
 /// Subtitles inside the video, extracted in the background.
-fn embedded_subtitles(video: &std::path::Path, token: &str) -> Vec<Subtitle> {
-    let tracks = ffmpeg::tracks(video);
+fn embedded_subtitles(video: &std::path::Path, tracks: &[Track], token: &str) -> Vec<Subtitle> {
     if tracks.is_empty() {
         return Vec::new();
     }
-    let Some(extraction) = Extraction::start(video, &tracks, token).map(Arc::new) else {
+    let Some(extraction) = Extraction::start(video, tracks, token).map(Arc::new) else {
         return Vec::new();
     };
     tracks
-        .into_iter()
+        .iter()
         .enumerate()
         .map(|(index, track)| Subtitle {
-            label: match track.title {
-                Some(title) => format!("{} · {title}", track.language),
-                None => track.language.clone(),
-            },
-            language: track.language,
+            label: track.label(),
+            language: track.language.clone(),
             source: Source::Embedded(extraction.clone(), index),
         })
         .collect()
@@ -203,22 +234,24 @@ pub fn router(shared: Shared) -> Router {
 async fn serve(State(shared): State<Shared>, Path(token): Path<String>, req: Request) -> Response {
     let file = shared.lock().unwrap().clone();
     match file {
-        Some(file) if file.token == token => match ServeFile::new(file.path).try_call(req).await {
-            Ok(response) => {
-                let mut response = with_cors(response.into_response());
-                let headers = response.headers_mut();
-                headers.insert(
-                    "contentfeatures.dlna.org",
-                    HeaderValue::from_static(DLNA_FEATURES),
-                );
-                headers.insert(
-                    "transfermode.dlna.org",
-                    HeaderValue::from_static("Streaming"),
-                );
-                response
+        Some(file) if file.token == token => {
+            match ServeFile::new(file.served()).try_call(req).await {
+                Ok(response) => {
+                    let mut response = with_cors(response.into_response());
+                    let headers = response.headers_mut();
+                    headers.insert(
+                        "contentfeatures.dlna.org",
+                        HeaderValue::from_static(DLNA_FEATURES),
+                    );
+                    headers.insert(
+                        "transfermode.dlna.org",
+                        HeaderValue::from_static("Streaming"),
+                    );
+                    response
+                }
+                Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
             }
-            Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
-        },
+        }
         _ => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -354,7 +387,7 @@ mod tests {
             "{text}"
         );
 
-        let extracted = std::env::temp_dir().join(format!("crust-{}", file.token));
+        let extracted = ffmpeg::base_dir().join(&file.token);
         assert!(extracted.is_dir());
         drop(file);
         assert!(!extracted.exists());

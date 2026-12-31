@@ -20,6 +20,9 @@ cd src-tauri && cargo test
 Computer e TV devono essere sulla stessa rete. Alla prima apertura macOS può chiedere
 l'accesso alla rete locale e le connessioni in entrata: vanno consentiti entrambi.
 
+Con [FFmpeg](https://ffmpeg.org) installato (`brew install ffmpeg`) Crust legge anche i sottotitoli incorporati e può
+cambiare lingua dell'audio e velocità dei file che la TV non gestisce. Senza, il resto funziona lo stesso.
+
 ## Come funziona
 
 - `src-tauri/src/media.rs`: server HTTP che espone in rete solo l'ultimo file scelto, su un URL casuale. La TV scarica il file da qui, quindi l'app deve restare aperta.

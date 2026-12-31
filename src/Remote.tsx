@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   castControl,
   castStatus,
@@ -18,6 +18,8 @@ interface RemoteProps {
   subtitles: string[];
   subtitle: number | null;
   onSubtitle: (subtitle: number | null) => void;
+  audio: ReactNode;
+  onSpeedIgnored: (speed: number) => void;
   onPrevious?: () => void;
   onNext?: () => void;
   onEnd: (finished: boolean) => void;
@@ -38,6 +40,8 @@ export function Remote({
   subtitles,
   subtitle,
   onSubtitle,
+  audio,
+  onSpeedIgnored,
   onPrevious,
   onNext,
   onEnd,
@@ -87,7 +91,9 @@ export function Remote({
     setBusy(true);
     stopping.current = action === 'stop';
     try {
-      await castControl(device, action);
+      const applied = await castControl(device, action);
+      if (!applied && typeof action === 'object' && 'speed' in action)
+        onSpeedIgnored(action.speed);
       if (typeof action === 'object' && 'subtitle' in action)
         onSubtitle(action.subtitle);
       if (action === 'stop') return onEnd(false);
@@ -217,6 +223,7 @@ export function Remote({
               />
             )}
           </div>
+          {audio}
           {device.kind === 'chromecast' && subtitles.length > 0 && (
             <Select
               label="Sottotitoli"
