@@ -83,8 +83,13 @@ fn a_tv_that_changes_address_stays_in_the_list() {
 }
 
 #[test]
+fn escapes_text_for_xml() {
+    assert_eq!(escape("<a & \"b\">"), "&lt;a &amp; &quot;b&quot;&gt;");
+}
+
+#[test]
 fn load_waits_for_the_tv_to_play() {
-    let path = std::env::temp_dir().join(format!("crust <&> {}.mkv", std::process::id()));
+    let path = std::env::temp_dir().join(format!("crust & {}.mkv", std::process::id()));
     std::fs::write(&path, "").unwrap();
     let file = SharedFile::new(path.clone()).unwrap();
     std::fs::remove_file(path).unwrap();
@@ -95,7 +100,7 @@ fn load_waits_for_the_tv_to_play() {
     let sent = tv.lock().unwrap().requests.join("\n");
     assert!(sent.contains("<CurrentURI>http://mac/token.mkv</CurrentURI>"));
     // Escaped once for the metadata and once for the message around it.
-    assert!(sent.contains("crust &amp;lt;&amp;amp;&amp;gt;"), "{sent}");
+    assert!(sent.contains("crust &amp;amp; "), "{sent}");
     assert!(sent.contains("http-get:*:video/x-matroska:DLNA.ORG_OP=01"));
 
     let (url, _) = fake(&["STOPPED", "TRANSITIONING", "STOPPED"], "");
