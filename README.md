@@ -1,3 +1,5 @@
+<img src="src-tauri/icons/icon.svg" alt="" width="128">
+
 # Crust
 
 App desktop per trasmettere alla TV i video, la musica e le foto che hai sul computer, via Chromecast, AirPlay o DLNA.
