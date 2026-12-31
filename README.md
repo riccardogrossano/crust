@@ -1,4 +1,4 @@
-<img src="src-tauri/icons/icon.svg" alt="" width="128">
+![Crust: videos, music and photos from your computer to your TV, via Chromecast, AirPlay and DLNA](docs/title.en.png)
 
 **English** | [Italiano](README.it.md)
 
