@@ -69,6 +69,7 @@ cd src-tauri && cargo test --lib && cargo clippy --all-targets && cargo fmt --ch
 - Testi dell'interfaccia in italiano; commenti nel codice in inglese, solo per spiegare un perché.
 - Nessuna libreria UI: HTML nativo e `src/App.css`, con i colori nelle variabili in cima. L'accento ruggine è solo per l'azione principale, i cursori e il focus. Non aggiungerne senza chiederlo. Named exports, nessun `any`, nessun `React.FC`.
 - Elementi interattivi con testo visibile o `aria-label`.
+- Il README è in due lingue: `README.md` in inglese, `README.it.md` in italiano. Ogni modifica va fatta in entrambi.
 - Le scorciatoie con un limite noto si segnano con `shortcut: <limite>, <quando cambiare>`.
 
 ## Stato al 31/12/2026

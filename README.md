@@ -1,80 +1,82 @@
-<img src="src-tauri/icons/icon.svg" alt="" width="128">
+![Crust: videos, music and photos from your computer to your TV, via Chromecast, AirPlay and DLNA](.github/social-preview.en.png)
+
+**English** | [Italiano](README.it.md)
 
 # Crust
 
-App desktop per trasmettere alla TV i video, la musica e le foto che hai sul computer, via Chromecast, AirPlay o DLNA.
+A desktop app that sends the videos, music and photos on your computer to your TV, via Chromecast, AirPlay or DLNA.
 
-Sviluppata e provata su macOS. Il codice è pensato anche per Windows e Linux, dove però non è ancora stata provata.
+Developed and tested on macOS. The code is meant to support Windows and Linux too, but it has not been tried there yet. The interface is in Italian only.
 
-## Funzioni
+## Features
 
-- **Coda:** aggiungi file dal pulsante o trascinandoli, riordinali e passa da uno all'altro anche durante la trasmissione. Video e musica avanzano da soli, le foto a mano.
-- **Barra con i fotogrammi:** mostra il fotogramma sotto il puntatore, sia per andare avanti e indietro sia per scegliere da dove iniziare.
-- **Recenti:** gli ultimi 20 file aperti, con il punto a cui eri arrivato nei video. I file che non esistono più spariscono da soli.
-- **Sottotitoli:** file `.srt` e `.vtt` accanto al video (`film.srt`, `film.it.srt`), scelti a mano o incorporati nel video.
-- **Lingua dell'audio e velocità:** si cambiano durante la visione, che riprende dallo stesso punto.
-- **Schermo bloccato:** su macOS il computer non va in stop mentre trasmette. Chiudere il coperchio interrompe comunque la trasmissione.
+- **Queue:** add files with the button or by dropping them, reorder them and switch between them, even while casting. Videos and music move on by themselves, photos by hand.
+- **Seek bar with frames:** shows the frame under the pointer, both to move through a video and to choose where to start.
+- **Recent files:** the last 20 files you opened, with the point you reached in videos. Files that no longer exist disappear on their own.
+- **Subtitles:** `.srt` and `.vtt` files next to the video (`film.srt`, `film.en.srt`), picked by hand or embedded in the video.
+- **Audio language and speed:** change them while watching; playback resumes from the same point.
+- **Locked screen:** on macOS the computer does not go to sleep while casting. Closing the lid still interrupts playback.
 
-## Cosa funziona con cosa
+## What works with what
 
 | | Chromecast | AirPlay | DLNA |
 |---|---|---|---|
-| Sistema | tutti | solo macOS | tutti |
-| Video | sì | sì, tranne MKV e WebM | sì |
-| Musica | sì | sì, tranne OGG | sì |
-| Foto | sì | no | dipende dalla TV |
-| Lingua dell'audio | sì | no | sì |
-| Sottotitoli | sì | no | quelli incorporati, se la TV li gestisce |
-| Velocità | sì | no | no |
+| System | all | macOS only | all |
+| Videos | yes | yes, except MKV and WebM | yes |
+| Music | yes | yes, except OGG | yes |
+| Photos | yes | no | depends on the TV |
+| Audio language | yes | no | yes |
+| Subtitles | yes | no | embedded ones, if the TV handles them |
+| Speed | yes | no | no |
 
-La scelta automatica preferisce Chromecast, poi AirPlay, poi DLNA. Nel menu puoi sceglierne un altro, e Crust lo ricorda.
+By default Crust prefers Chromecast, then AirPlay, then DLNA. You can choose another one from the menu, and Crust remembers it.
 
-I formati accettati sono MP4, M4V, MOV, WebM, MKV, MP3, M4A, AAC, FLAC, WAV, OGG, JPG, PNG, GIF e WebP. Il video non viene mai ricodificato, quindi la TV deve supportarne il formato: MP4 con H.264 e AAC è il più sicuro.
+Supported formats are MP4, M4V, MOV, WebM, MKV, MP3, M4A, AAC, FLAC, WAV, OGG, JPG, PNG, GIF and WebP. Video is never re-encoded, so the TV must support its format: MP4 with H.264 and AAC is the safest choice.
 
-## FFmpeg (facoltativo)
+## FFmpeg (optional)
 
 ```sh
 brew install ffmpeg
 ```
 
-Serve per i fotogrammi, i sottotitoli incorporati, la lingua dell'audio e la velocità dei file con audio che la TV non sa accelerare, come AC3. Senza FFmpeg il resto funziona lo stesso.
+Crust needs it for the frames, embedded subtitles, the audio language, and the speed of files whose audio the TV cannot speed up, such as AC3. Everything else works without it.
 
-Per cambiare lingua o velocità Crust può creare una copia temporanea, grande circa quanto il video. La cancella quando apri un altro file o chiudi l'app.
+To change language or speed, Crust may create a temporary copy, about as big as the video. It deletes the copy when you open another file or close the app.
 
-## Avvio
+## Getting started
 
-Servono Node.js, Rust 1.94 o successivo e i [requisiti di Tauri](https://tauri.app/start/prerequisites/).
+You need Node.js, Rust 1.94 or later and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
 ```sh
 npm install
-npm run tauri dev     # sviluppo
-npm run tauri build   # app installabile
+npm run tauri dev     # development
+npm run tauri build   # installable app
 ```
 
-Computer e TV devono essere sulla stessa rete. Alla prima apertura macOS può chiedere l'accesso alla rete locale e le connessioni in entrata: vanno consentiti entrambi, altrimenti la TV non compare o non riceve il file.
+The computer and the TV must be on the same network. The first time you open Crust, macOS may ask for access to the local network and for incoming connections: allow both, otherwise the TV does not show up or cannot receive the file.
 
-La TV scarica il file dal computer, quindi Crust deve restare aperta. Quando la chiudi, si ferma anche la riproduzione.
+The TV downloads the file from your computer, so Crust must stay open. Closing it also stops playback.
 
-## Test
+## Tests
 
 ```sh
-npx playwright install webkit      # solo la prima volta
-npm test                           # interfaccia, con una TV simulata
-cd src-tauri && cargo test --lib   # codice Rust
+npx playwright install webkit      # first time only
+npm test                           # interface, with a simulated TV
+cd src-tauri && cargo test --lib   # Rust code
 ```
 
-## Come funziona
+## How it works
 
-L'interfaccia è in React e TypeScript (`src/`), il resto in Rust con Tauri 2 (`src-tauri/src/`).
+The interface is written in React and TypeScript (`src/`), the rest in Rust with Tauri 2 (`src-tauri/src/`).
 
-- `media.rs`: server HTTP da cui la TV scarica il file. Espone in rete solo il file aperto e i suoi sottotitoli, dietro un indirizzo casuale.
-- `chromecast.rs`: ricerca dei dispositivi (mDNS) e comandi Google Cast.
-- `dlna.rs`: ricerca dei dispositivi (SSDP) e comandi DLNA.
-- `ffmpeg.rs`: tutto ciò che usa FFmpeg.
-- `src/airplay.ts`: AirPlay, tramite il menu di sistema di macOS.
+- `media.rs`: the HTTP server the TV downloads the file from. It exposes only the open file and its subtitles to the network, behind a random address.
+- `chromecast.rs`: device discovery (mDNS) and Google Cast commands.
+- `dlna.rs`: device discovery (SSDP) and DLNA commands.
+- `ffmpeg.rs`: everything that uses FFmpeg.
+- `src/airplay.ts`: AirPlay, through the macOS system menu.
 
-Le scelte tecniche e le prove fatte su una TV vera sono in [CLAUDE.md](CLAUDE.md).
+Technical decisions and the tests done on a real TV are in [CLAUDE.md](CLAUDE.md), in Italian.
 
-## Licenza
+## License
 
 [MIT](LICENSE)
