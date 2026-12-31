@@ -17,9 +17,8 @@ cd src-tauri && cargo test --lib && cargo clippy --all-targets && cargo fmt --ch
 ## Pubblicare una versione
 
 1. `npm version minor -m "chore: release %s"` (o `patch`): aggiorna `package.json`, l'unico posto da cui Tauri legge la versione, e crea il tag.
-2. `git push --follow-tags`: `release.yml` crea una release in bozza con le versioni per Windows e Linux.
-3. Sul Mac: `npm run tauri build`, poi `gh release upload v0.2.0 src-tauri/target/release/bundle/dmg/*.dmg`.
-4. Controllare la bozza su GitHub e pubblicarla a mano.
+2. `git push --follow-tags`: `release.yml` crea una release in bozza con le versioni per Mac (Apple e Intel), Windows e Linux.
+3. Controllare la bozza su GitHub e pubblicarla a mano.
 
 Avviato a mano da GitHub, `release.yml` prova solo le build e non crea release. Le app non sono firmate con certificati a pagamento: macOS e Windows mostrano un avviso.
 

@@ -11,12 +11,20 @@ const run = (command, ...args) =>
 
 /** The Rust libraries compiled into the app for this system. */
 const crates = () => {
-  const host = run('rustc', '-vV').match(/^host: (.+)$/m)[1];
+  // Tauri says which system it is building for.
+  const target =
+    process.env.TAURI_ENV_TARGET_TRIPLE ??
+    run('rustc', '-vV').match(/^host: (.+)$/m)[1];
   const { packages, resolve } = JSON.parse(
     run(
       'cargo',
       ...['metadata', '--format-version', '1', '--locked'],
-      ...['--filter-platform', host, '--manifest-path', 'src-tauri/Cargo.toml'],
+      ...[
+        '--filter-platform',
+        target,
+        '--manifest-path',
+        'src-tauri/Cargo.toml',
+      ],
     ),
   );
   const nodes = new Map(resolve.nodes.map(node => [node.id, node]));
