@@ -74,3 +74,7 @@ L'interfaccia è in React e TypeScript (`src/`), il resto in Rust con Tauri 2 (`
 - `src/airplay.ts`: AirPlay, tramite il menu di sistema di macOS.
 
 Le scelte tecniche e le prove fatte su una TV vera sono in [CLAUDE.md](CLAUDE.md).
+
+## Licenza
+
+[MIT](LICENSE)
