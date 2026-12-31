@@ -1,58 +1,62 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import type { MediaInfo } from './api';
+import { Icon } from './Icon';
 
-// WebKit-only API: it opens the system AirPlay menu. Other webviews lack it, so the button stays hidden.
-interface AirPlayVideo extends HTMLVideoElement {
+// WebKit-only API: it opens the system AirPlay menu. Other webviews lack it, so AirPlay is not offered.
+export interface AirPlayVideo extends HTMLVideoElement {
   webkitShowPlaybackTargetPicker?: () => void;
 }
 
-export function Preview({ media }: { media: MediaInfo }) {
-  const video = useRef<AirPlayVideo>(null);
-  const [airPlay, setAirPlay] = useState(false);
+interface PreviewProps {
+  media: MediaInfo;
+  video: RefObject<AirPlayVideo | null>;
+  onAirPlay: (available: boolean) => void;
+}
+
+export function Preview({ media, video, onAirPlay }: PreviewProps) {
   const [unplayable, setUnplayable] = useState(false);
 
   useEffect(() => {
     const element = video.current;
     if (!element) return;
     const update = (event: Event) =>
-      setAirPlay(
+      onAirPlay(
         (event as Event & { availability?: string }).availability ===
           'available',
       );
     element.addEventListener('webkitplaybacktargetavailabilitychanged', update);
-    return () =>
+    return () => {
       element.removeEventListener(
         'webkitplaybacktargetavailabilitychanged',
         update,
       );
-  }, []);
+      onAirPlay(false);
+    };
+  }, [video, onAirPlay, unplayable]);
 
   if (media.mime.startsWith('image/'))
-    return <img src={media.url} alt={media.name} />;
+    return <img className="media" src={media.url} alt={media.name} />;
 
-  return (
-    <div className="stack">
-      <video
-        ref={video}
-        src={media.url}
-        aria-label={media.name}
-        controls
-        x-webkit-airplay="allow"
-        onError={() => setUnplayable(true)}
-      />
-      {unplayable && (
-        <p className="hint">
+  if (unplayable)
+    return (
+      <div className="media placeholder">
+        <Icon name="tv" />
+        <p>
           Formato non riproducibile qui né via AirPlay. Il Chromecast potrebbe
           comunque supportarlo.
         </p>
-      )}
-      {airPlay && !unplayable && (
-        <button
-          onClick={() => video.current?.webkitShowPlaybackTargetPicker?.()}
-        >
-          Trasmetti con AirPlay
-        </button>
-      )}
-    </div>
+      </div>
+    );
+
+  return (
+    <video
+      ref={video}
+      className={media.mime.startsWith('audio/') ? 'media audio' : 'media'}
+      src={media.url}
+      aria-label={media.name}
+      controls
+      x-webkit-airplay="allow"
+      onError={() => setUnplayable(true)}
+    />
   );
 }

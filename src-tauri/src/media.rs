@@ -8,7 +8,7 @@ use std::{
 use axum::{
     Router,
     extract::{Path, Request, State},
-    http::StatusCode,
+    http::{HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
     routing::get,
 };
@@ -19,9 +19,17 @@ pub struct SharedFile {
     pub token: String,
     pub path: PathBuf,
     pub mime: String,
+    pub subtitles: Vec<Subtitle>,
 }
 
-/// Only the file chosen last is reachable from the LAN, behind an unguessable URL.
+#[derive(Clone)]
+pub struct Subtitle {
+    /// The language suffix of the file name, such as `it` in `film.it.srt`, or empty.
+    pub label: String,
+    path: PathBuf,
+}
+
+/// Only the file chosen last, with its subtitles, is reachable from the LAN, behind an unguessable URL.
 pub type Shared = Arc<Mutex<Option<SharedFile>>>;
 
 impl SharedFile {
@@ -39,13 +47,93 @@ impl SharedFile {
         let mime = mime_guess::from_path(&path)
             .first_or_octet_stream()
             .to_string();
-        Ok(Self { token, path, mime })
+        let subtitles = if mime.starts_with("video/") {
+            find_subtitles(&path)
+        } else {
+            Vec::new()
+        };
+        Ok(Self {
+            token,
+            path,
+            mime,
+            subtitles,
+        })
+    }
+
+    pub fn name(&self) -> String {
+        let name = self.path.file_name().unwrap_or_default();
+        name.to_string_lossy().into_owned()
+    }
+
+    pub fn add_subtitle(&mut self, path: PathBuf) -> Result<(), String> {
+        if !path.is_file() || !is_subtitle(&path) {
+            return Err("Scegli un file di sottotitoli .srt o .vtt".into());
+        }
+        let label = path.file_name().unwrap_or_default().to_string_lossy();
+        self.subtitles.push(Subtitle {
+            label: label.into_owned(),
+            path,
+        });
+        Ok(())
     }
 
     pub fn url(&self, port: u16, reachable_from: IpAddr) -> Result<String, String> {
         let ip = local_ip(reachable_from).map_err(|e| format!("Rete non disponibile: {e}"))?;
         Ok(format!("http://{ip}:{port}/{}", self.token))
     }
+}
+
+fn is_subtitle(path: &std::path::Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("srt") || e.eq_ignore_ascii_case("vtt"))
+}
+
+/// Subtitles next to the video: `film.srt`, `film.it.srt`...
+fn find_subtitles(video: &std::path::Path) -> Vec<Subtitle> {
+    let stem = video.file_stem().unwrap_or_default().to_string_lossy();
+    let entries = video.parent().and_then(|dir| dir.read_dir().ok());
+    let mut found: Vec<_> = entries
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| is_subtitle(path))
+        .filter_map(|path| {
+            let name = path.file_stem()?.to_string_lossy().into_owned();
+            let suffix = name.strip_prefix(&*stem)?;
+            let label = match suffix {
+                "" => "",
+                _ => suffix.strip_prefix('.')?,
+            };
+            Some(Subtitle {
+                label: label.into(),
+                path,
+            })
+        })
+        .collect();
+    found.sort_by(|a, b| a.label.cmp(&b.label));
+    found
+}
+
+/// Chromecast only reads WebVTT, so SRT is converted on the fly.
+fn to_vtt(bytes: Vec<u8>) -> String {
+    // Old SRT files are often Latin-1, whose bytes are the first 256 Unicode characters.
+    let text = String::from_utf8(bytes)
+        .unwrap_or_else(|e| e.into_bytes().into_iter().map(char::from).collect());
+    let text = text.trim_start_matches('\u{feff}');
+    if text.starts_with("WEBVTT") {
+        return text.into();
+    }
+    let mut vtt = String::from("WEBVTT\n\n");
+    for line in text.lines() {
+        if line.contains("-->") {
+            vtt.push_str(&line.replace(',', "."));
+        } else {
+            vtt.push_str(line);
+        }
+        vtt.push('\n');
+    }
+    vtt
 }
 
 /// The address of this computer on the network that leads to `target`. Sends no packets.
@@ -58,6 +146,7 @@ fn local_ip(target: IpAddr) -> std::io::Result<IpAddr> {
 pub fn router(shared: Shared) -> Router {
     Router::new()
         .route("/{token}", get(serve))
+        .route("/{token}/{subtitle}", get(serve_subtitle))
         .with_state(shared)
 }
 
@@ -65,11 +154,39 @@ async fn serve(State(shared): State<Shared>, Path(token): Path<String>, req: Req
     let file = shared.lock().unwrap().clone();
     match file {
         Some(file) if file.token == token => match ServeFile::new(file.path).try_call(req).await {
-            Ok(response) => response.into_response(),
+            Ok(response) => with_cors(response.into_response()),
             Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
         },
         _ => StatusCode::NOT_FOUND.into_response(),
     }
+}
+
+async fn serve_subtitle(
+    State(shared): State<Shared>,
+    Path((token, subtitle)): Path<(String, usize)>,
+) -> Response {
+    let file = shared.lock().unwrap().clone();
+    let path = file
+        .filter(|file| file.token == token)
+        .and_then(|file| Some(file.subtitles.get(subtitle)?.path.clone()));
+    let Some(path) = path else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    match tokio::task::spawn_blocking(|| std::fs::read(path)).await {
+        Ok(Ok(bytes)) => {
+            with_cors(([(header::CONTENT_TYPE, "text/vtt")], to_vtt(bytes)).into_response())
+        }
+        _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// Chromecast refuses subtitles, and any media that has them, without this header.
+fn with_cors(mut response: Response) -> Response {
+    response.headers_mut().insert(
+        header::ACCESS_CONTROL_ALLOW_ORIGIN,
+        HeaderValue::from_static("*"),
+    );
+    response
 }
 
 #[cfg(test)]
@@ -116,5 +233,44 @@ mod tests {
         *shared.lock().unwrap() = None;
         assert!(request(port, &token).starts_with("HTTP/1.1 404"));
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn finds_and_serves_only_the_subtitles_of_the_video() {
+        let dir = std::env::temp_dir().join(format!("crust-subs-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for name in ["film.mp4", "film.en.vtt", "film2.srt", "film.txt"] {
+            std::fs::write(dir.join(name), "WEBVTT\n").unwrap();
+        }
+        let srt = b"1\r\n00:00:01,500 --> 00:00:02,000\r\nPerch\xe9, s\xec\r\n";
+        std::fs::write(dir.join("film.it.srt"), srt).unwrap();
+
+        let mut file = SharedFile::new(dir.join("film.mp4")).unwrap();
+        let labels: Vec<_> = file.subtitles.iter().map(|s| s.label.as_str()).collect();
+        assert_eq!(labels, ["en", "it"]);
+        assert!(file.add_subtitle(dir.join("film.txt")).is_err());
+
+        let token = file.token.clone();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let listener = runtime
+            .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
+            .unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let shared: Shared = Arc::new(Mutex::new(Some(file)));
+        runtime.spawn(axum::serve(listener, router(shared)).into_future());
+
+        let response = request(port, &format!("{token}/1"));
+        assert!(response.contains("content-type: text/vtt"), "{response}");
+        assert!(
+            response.contains("access-control-allow-origin: *"),
+            "{response}"
+        );
+        assert!(
+            response.ends_with("WEBVTT\n\n1\n00:00:01.500 --> 00:00:02.000\nPerché, sì\n"),
+            "{response}"
+        );
+        assert!(request(port, &format!("{token}/2")).starts_with("HTTP/1.1 404"));
+        assert!(request(port, "wrong/1").starts_with("HTTP/1.1 404"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }

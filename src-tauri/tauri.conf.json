@@ -14,7 +14,13 @@
       {
         "title": "Crust",
         "width": 720,
-        "height": 760
+        "height": 760,
+        "minWidth": 480,
+        "minHeight": 660,
+        "theme": "Dark",
+        "backgroundColor": "#171311",
+        "titleBarStyle": "Transparent",
+        "hiddenTitle": true
       }
     ],
     "security": {

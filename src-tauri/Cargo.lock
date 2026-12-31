@@ -554,6 +554,7 @@ dependencies = [
  "mime_guess",
  "rust_cast",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

@@ -21,6 +21,11 @@ struct MediaInfo {
     name: String,
     mime: String,
     url: String,
+    subtitles: Vec<String>,
+}
+
+fn labels(file: &SharedFile) -> Vec<String> {
+    file.subtitles.iter().map(|s| s.label.clone()).collect()
 }
 
 /// Runs a blocking Cast exchange, giving up when the device stops answering.
@@ -38,11 +43,6 @@ async fn with_timeout<T: Send + 'static>(
     .map_err(|e| e.to_string())?
 }
 
-fn file_name(file: &SharedFile) -> String {
-    let name = file.path.file_name().unwrap_or_default();
-    name.to_string_lossy().into_owned()
-}
-
 #[tauri::command]
 fn devices(devices: State<Devices>) -> Vec<Device> {
     devices.lock().unwrap().values().cloned().collect()
@@ -58,18 +58,29 @@ fn share_file(
     // shortcut: AirPlay uses the default route's address; with a full-tunnel VPN the TV cannot reach it
     let url = file.url(port.0, Ipv4Addr::new(8, 8, 8, 8).into())?;
     let info = MediaInfo {
-        name: file_name(&file),
+        name: file.name(),
         mime: file.mime.clone(),
         url,
+        subtitles: labels(&file),
     };
     *shared.lock().unwrap() = Some(file);
     Ok(info)
+}
+
+/// Adds subtitles to the shared file and returns the labels of all of them.
+#[tauri::command]
+fn add_subtitle(path: PathBuf, shared: State<Shared>) -> Result<Vec<String>, String> {
+    let mut shared = shared.lock().unwrap();
+    let file = shared.as_mut().ok_or("Scegli prima un file")?;
+    file.add_subtitle(path)?;
+    Ok(labels(file))
 }
 
 #[tauri::command]
 async fn cast_load(
     ip: IpAddr,
     port: u16,
+    subtitle: Option<usize>,
     shared: State<'_, Shared>,
     media_port: State<'_, MediaPort>,
 ) -> Result<(), String> {
@@ -79,11 +90,7 @@ async fn cast_load(
         .clone()
         .ok_or("Scegli prima un file")?;
     let url = file.url(media_port.0, ip)?;
-    with_timeout(move |deadline| {
-        let title = file_name(&file);
-        chromecast::load(ip, port, url, file.mime, title, deadline)
-    })
-    .await
+    with_timeout(move |deadline| chromecast::load(ip, port, &file, url, subtitle, deadline)).await
 }
 
 #[tauri::command]
@@ -116,6 +123,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             devices,
             share_file,
+            add_subtitle,
             cast_load,
             cast_status,
             cast_control

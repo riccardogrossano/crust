@@ -7,15 +7,19 @@ use std::{
 
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 use rust_cast::{
-    CastDevice,
+    CastDevice, ChannelMessage,
     channels::{
         media::{
-            GenericMediaMetadata, IdleReason, Media, Metadata, PlayerState, StatusEntry, StreamType,
+            GenericMediaMetadata, IdleReason, Media, MediaResponse, Metadata, PlayerState, Status,
+            StatusEntry, StreamType,
         },
-        receiver::{Application, CastDeviceApp},
+        receiver::{Application, CastDeviceApp, Volume},
     },
 };
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::media::SharedFile;
 
 const RECEIVER: &str = "receiver-0";
 pub const NO_ANSWER: &str = "Il dispositivo non risponde";
@@ -37,13 +41,23 @@ pub enum Action {
     Pause,
     Seek(f32),
     Stop,
+    Volume(f32),
+    Mute(bool),
+    Speed(f32),
+    /// Position in the list of subtitles sent with the media, or none.
+    Subtitle(Option<usize>),
 }
 
 #[derive(Serialize)]
 pub struct Playback {
+    /// Our receiver app is still open, but its media reached the end.
+    finished: bool,
     paused: bool,
     time: f32,
     duration: Option<f32>,
+    volume: Option<f32>,
+    muted: bool,
+    speed: f32,
 }
 
 /// Keeps `devices` up to date for as long as the app runs.
@@ -111,12 +125,42 @@ fn check(deadline: Instant) -> Result<(), String> {
     }
 }
 
+/// Sends a media command that rust_cast does not offer and waits for the answer.
+fn request(device: &CastDevice, mut message: Value) -> Result<Status, String> {
+    // rust_cast counts its own requests from 1. One raw request per connection, so this is unique.
+    const ID: u32 = 1_000_000;
+    message["requestId"] = ID.into();
+    device
+        .receiver
+        .broadcast_message("urn:x-cast:com.google.cast.media", &message)
+        .map_err(text)?;
+    loop {
+        let ChannelMessage::Media(response) = device.receive().map_err(text)? else {
+            continue;
+        };
+        match response {
+            MediaResponse::Status(status) if status.request_id == ID => return Ok(status),
+            MediaResponse::LoadFailed(e) if e.request_id == ID => break,
+            MediaResponse::LoadCancelled(e) if e.request_id == ID => break,
+            MediaResponse::InvalidPlayerState(e) if e.request_id == ID => break,
+            MediaResponse::InvalidRequest(e) if e.request_id == ID => break,
+            _ => {}
+        }
+    }
+    Err("La TV ha rifiutato il comando".into())
+}
+
+fn active_tracks(subtitle: Option<usize>) -> Vec<usize> {
+    // Track ids start from 1.
+    subtitle.map(|index| index + 1).into_iter().collect()
+}
+
 pub fn load(
     ip: IpAddr,
     port: u16,
+    file: &SharedFile,
     url: String,
-    mime: String,
-    title: String,
+    subtitle: Option<usize>,
     deadline: Instant,
 ) -> Result<(), String> {
     let device = connect(ip, port)?;
@@ -128,27 +172,65 @@ pub fn load(
         .connection
         .connect(app.transport_id.as_str())
         .map_err(text)?;
-    let media = Media {
-        content_id: url,
-        stream_type: if mime.starts_with("image/") {
-            StreamType::None
-        } else {
-            StreamType::Buffered
-        },
-        content_type: mime,
-        metadata: Some(Metadata::Generic(GenericMediaMetadata {
-            title: Some(title),
-            ..Default::default()
-        })),
-        duration: None,
+    let stream_type = if file.mime.starts_with("image/") {
+        StreamType::None
+    } else {
+        StreamType::Buffered
     };
     check(deadline)?;
-    let status = device
-        .media
-        .load(app.transport_id.as_str(), app.session_id.as_str(), &media)
-        .map_err(|e| {
-            format!("La TV non riesce a riprodurre il file: formato non supportato o computer non raggiungibile ({e})")
-        })?;
+    let status = if file.subtitles.is_empty() {
+        let media = Media {
+            content_id: url,
+            stream_type,
+            content_type: file.mime.clone(),
+            metadata: Some(Metadata::Generic(GenericMediaMetadata {
+                title: Some(file.name()),
+                ..Default::default()
+            })),
+            duration: None,
+        };
+        device
+            .media
+            .load(app.transport_id.as_str(), app.session_id.as_str(), &media)
+            .map_err(|e| e.to_string())
+    } else {
+        let tracks: Vec<_> = file
+            .subtitles
+            .iter()
+            .enumerate()
+            .map(|(index, subtitle)| {
+                json!({
+                    "trackId": index + 1,
+                    "type": "TEXT",
+                    "subtype": "SUBTITLES",
+                    "trackContentId": format!("{url}/{index}"),
+                    "trackContentType": "text/vtt",
+                    "name": subtitle.label,
+                    "language": if subtitle.label.is_empty() { "und" } else { &subtitle.label },
+                })
+            })
+            .collect();
+        request(
+            &device,
+            json!({
+                "type": "LOAD",
+                "sessionId": app.session_id,
+                "autoplay": true,
+                "activeTrackIds": active_tracks(subtitle),
+                "media": {
+                    "contentId": url,
+                    "contentType": file.mime,
+                    "streamType": stream_type.to_string(),
+                    // rust_cast cannot read the status the TV sends back when `images` is missing.
+                    "metadata": { "metadataType": 0, "title": file.name(), "images": [] },
+                    "tracks": tracks,
+                },
+            }),
+        )
+    }
+    .map_err(|e| {
+        format!("La TV non riesce a riprodurre il file: formato non supportato o computer non raggiungibile ({e})")
+    })?;
     // The user was already told it failed. Stop only this media: a retry may be playing by now.
     check(deadline).inspect_err(|_| {
         if let Some(entry) = status.entries.first() {
@@ -160,7 +242,9 @@ pub fn load(
 }
 
 /// The media our receiver app is showing, if it is still the one on screen.
-fn session(device: &CastDevice) -> Result<Option<(Application, Option<StatusEntry>)>, String> {
+fn session(
+    device: &CastDevice,
+) -> Result<Option<(Application, Option<StatusEntry>, Volume)>, String> {
     let receiver_id = CastDeviceApp::DefaultMediaReceiver.to_string();
     let status = device.receiver.get_status().map_err(text)?;
     let Some(app) = status
@@ -181,42 +265,110 @@ fn session(device: &CastDevice) -> Result<Option<(Application, Option<StatusEntr
         .entries
         .into_iter()
         .next();
-    Ok(Some((app, entry)))
+    Ok(Some((app, entry, status.volume)))
 }
 
 pub fn status(ip: IpAddr, port: u16) -> Result<Option<Playback>, String> {
-    let Some((_, Some(entry))) = session(&connect(ip, port)?)? else {
-        return Ok(None);
-    };
-    if let PlayerState::Idle = entry.player_state {
-        return match entry.idle_reason {
-            Some(IdleReason::Error) => Err("La TV non riesce a riprodurre questo file".into()),
-            _ => Ok(None),
-        };
+    match session(&connect(ip, port)?)? {
+        Some((_, entry, volume)) => playback(entry, volume),
+        None => Ok(None),
     }
+}
+
+fn playback(entry: Option<StatusEntry>, volume: Volume) -> Result<Option<Playback>, String> {
+    // A finished media is reported as idle at first, then no longer listed.
+    let finished = match &entry {
+        None => true,
+        Some(entry) => match (entry.player_state, entry.idle_reason) {
+            (PlayerState::Idle, Some(IdleReason::Finished)) => true,
+            (PlayerState::Idle, Some(IdleReason::Error)) => {
+                return Err("La TV non riesce a riprodurre questo file".into());
+            }
+            (PlayerState::Idle, _) => return Ok(None),
+            _ => false,
+        },
+    };
     Ok(Some(Playback {
-        paused: matches!(entry.player_state, PlayerState::Paused),
-        time: entry.current_time.unwrap_or(0.0),
-        duration: entry.media.and_then(|media| media.duration),
+        finished,
+        paused: entry
+            .as_ref()
+            .is_some_and(|e| matches!(e.player_state, PlayerState::Paused)),
+        // Some receivers report 0 while paused.
+        speed: entry
+            .as_ref()
+            .map(|e| e.playback_rate)
+            .filter(|rate| *rate > 0.0)
+            .unwrap_or(1.0),
+        time: entry.as_ref().and_then(|e| e.current_time).unwrap_or(0.0),
+        duration: entry.and_then(|e| e.media).and_then(|m| m.duration),
+        volume: volume.level,
+        muted: volume.muted.unwrap_or(false),
     }))
 }
 
 pub fn control(ip: IpAddr, port: u16, action: Action, deadline: Instant) -> Result<(), String> {
     let device = connect(ip, port)?;
-    let Some((app, entry)) = session(&device)? else {
+    let Some((app, entry, _)) = session(&device)? else {
         return Ok(());
     };
     check(deadline)?;
     let to = app.transport_id.as_str();
     match (action, entry) {
         (Action::Stop, _) => device.receiver.stop_app(app.session_id.as_str()),
+        (Action::Volume(level), _) => device.receiver.set_volume(level.clamp(0.0, 1.0)).map(drop),
+        (Action::Mute(muted), _) => device.receiver.set_volume(muted).map(drop),
         (Action::Play, Some(e)) => device.media.play(to, e.media_session_id).map(drop),
         (Action::Pause, Some(e)) => device.media.pause(to, e.media_session_id).map(drop),
         (Action::Seek(time), Some(e)) => device
             .media
             .seek(to, e.media_session_id, Some(time), None)
             .map(drop),
+        (Action::Speed(rate), Some(e)) => {
+            let message = json!({ "type": "SET_PLAYBACK_RATE", "mediaSessionId": e.media_session_id, "playbackRate": rate });
+            return request(&device, message).map(drop);
+        }
+        (Action::Subtitle(subtitle), Some(e)) => {
+            let message = json!({ "type": "EDIT_TRACKS_INFO", "mediaSessionId": e.media_session_id, "activeTrackIds": active_tracks(subtitle) });
+            return request(&device, message).map(drop);
+        }
         (_, None) => Ok(()),
     }
     .map_err(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn poll(state: PlayerState, reason: Option<IdleReason>) -> Result<Option<bool>, String> {
+        let entry = StatusEntry {
+            media_session_id: 1,
+            media: None,
+            playback_rate: 1.0,
+            player_state: state,
+            current_item_id: None,
+            loading_item_id: None,
+            preloaded_item_id: None,
+            idle_reason: reason,
+            extended_status: None,
+            current_time: None,
+            supported_media_commands: 0,
+        };
+        Ok(playback(Some(entry), Volume::from(0.5))?.map(|p| p.finished))
+    }
+
+    #[test]
+    fn only_a_completed_media_counts_as_finished() {
+        assert_eq!(poll(PlayerState::Playing, None), Ok(Some(false)));
+        assert_eq!(
+            poll(PlayerState::Idle, Some(IdleReason::Finished)),
+            Ok(Some(true))
+        );
+        assert_eq!(
+            poll(PlayerState::Idle, Some(IdleReason::Cancelled)),
+            Ok(None)
+        );
+        assert!(poll(PlayerState::Idle, Some(IdleReason::Error)).is_err());
+        assert!(playback(None, Volume::from(0.5)).unwrap().unwrap().finished);
+    }
 }
