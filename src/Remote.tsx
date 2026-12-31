@@ -50,6 +50,7 @@ export function Remote({
   const [playback, setPlayback] = useState<Playback>();
   const [busy, setBusy] = useState(false);
   const stopping = useRef(false);
+  const started = useRef(false);
 
   useEffect(() => {
     let timer: number;
@@ -62,6 +63,17 @@ export function Remote({
         if (!active) return;
         // Many DLNA TVs just stop at the end, without saying why.
         if (!status) return onEnd(atEnd && !stopping.current);
+        started.current ||= status.time > 0;
+        // The TV accepts files it cannot open, then drops them as if they were over.
+        if (
+          status.finished &&
+          !started.current &&
+          !isImage &&
+          !stopping.current
+        ) {
+          onError('La TV non riesce a riprodurre questo file.');
+          return onEnd(false);
+        }
         // A photo has no end: it stays on screen until the user moves on.
         if (status.finished && !isImage) return onEnd(!stopping.current);
         failures = 0;

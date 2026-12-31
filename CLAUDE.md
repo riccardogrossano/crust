@@ -44,6 +44,7 @@ cd src-tauri && cargo test --lib && cargo clippy --all-targets && cargo fmt --ch
 - **Lingua dell'audio e velocità con AC3**: Chromecast usa sempre la prima traccia. `prepare_audio` crea una copia MKV con il video identico e la traccia scelta in AAC stereo (80 s per un film di 2 h 52), poi `App.tsx` riprende dallo stesso punto. Copie e sottotitoli stanno in `crust-media` nella cartella temporanea, svuotata all'avvio e alla chiusura. Non usare lì l'identificativo dell'app: è la cartella di WebKit.
 - **Alla chiusura** Crust ferma la TV, solo se sta ancora riproducendo il nostro file (`stop_ours`), e aspetta al massimo 4 s.
 - **TV automatica**: usa la prima TV trovata, via Chromecast se c'è, altrimenti via DLNA. Una scelta esplicita resta in `localStorage`. Durante la trasmissione la coda resta sullo stesso dispositivo.
+- **File che la TV non apre** (per esempio AAC 5.1): Chromecast accetta il `LOAD` e poi lo scarta come se fosse finito. `Remote.tsx` li riconosce perché la posizione non ha mai superato 0, mostra l'errore e ferma la coda.
 - La coda sta solo nel frontend: ogni passaggio condivide un file alla volta. Avanza da sola solo a riproduzione completata, mai se la TV è passata ad altro; le foto avanzano solo a mano.
 - Il video non viene mai ricodificato. WebKit e AirPlay non aprono gli MKV.
 
