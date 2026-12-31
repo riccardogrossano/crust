@@ -7,10 +7,7 @@ use mdns_sd::{ServiceDaemon, ServiceEvent};
 use rust_cast::{
     CastDevice, ChannelMessage,
     channels::{
-        media::{
-            GenericMediaMetadata, IdleReason, Media, MediaResponse, Metadata, PlayerState, Status,
-            StatusEntry, StreamType,
-        },
+        media::{IdleReason, MediaResponse, PlayerState, Status, StatusEntry, StreamType},
         receiver::{Application, CastDeviceApp, Volume},
     },
 };
@@ -135,44 +132,30 @@ pub fn load(
         StreamType::Buffered
     };
     check(deadline)?;
-    let status = if file.subtitles.is_empty() {
-        let media = Media {
-            content_id: url,
-            stream_type,
-            content_type: file.mime.clone(),
-            metadata: Some(Metadata::Generic(GenericMediaMetadata {
-                title: Some(file.name()),
-                ..Default::default()
-            })),
-            duration: None,
-        };
-        device
-            .media
-            .load(app.transport_id.as_str(), app.session_id.as_str(), &media)
-            .map_err(|e| e.to_string())
-    } else {
-        let tracks: Vec<_> = file
-            .subtitles
-            .iter()
-            .enumerate()
-            .map(|(index, subtitle)| {
-                json!({
-                    "trackId": index + 1,
-                    "type": "TEXT",
-                    "subtype": "SUBTITLES",
-                    "trackContentId": format!("{url}/{index}"),
-                    "trackContentType": "text/vtt",
-                    "name": subtitle.label,
-                    "language": if subtitle.label.is_empty() { "und" } else { &subtitle.label },
-                })
+    let tracks: Vec<_> = file
+        .subtitles
+        .iter()
+        .enumerate()
+        .map(|(index, subtitle)| {
+            json!({
+                "trackId": index + 1,
+                "type": "TEXT",
+                "subtype": "SUBTITLES",
+                "trackContentId": format!("{url}/{index}"),
+                "trackContentType": "text/vtt",
+                "name": subtitle.label,
+                "language": subtitle.language,
             })
-            .collect();
-        request(
+        })
+        .collect();
+    let status = request(
             &device,
             json!({
                 "type": "LOAD",
                 "sessionId": app.session_id,
                 "autoplay": true,
+                // Otherwise the TV keeps the speed of the previous file.
+                "playbackRate": 1,
                 "activeTrackIds": active_tracks(subtitle),
                 "media": {
                     "contentId": url,
@@ -184,7 +167,6 @@ pub fn load(
                 },
             }),
         )
-    }
     .map_err(|e| {
         format!("La TV non riesce a riprodurre il file: formato non supportato o computer non raggiungibile ({e})")
     })?;
@@ -265,6 +247,27 @@ fn playback(entry: Option<StatusEntry>, volume: Volume) -> Result<Option<Playbac
     }))
 }
 
+/// How fast the media really advances: with AC3 audio a Sony BRAVIA accepts a new speed, reports
+/// it, and goes on at the normal one.
+fn measure_speed(device: &CastDevice, to: &str) -> Result<f32, String> {
+    let position = || -> Result<_, String> {
+        let status = device.media.get_status(to, None).map_err(text)?;
+        let time = status.entries.first().and_then(|e| e.current_time);
+        Ok((time.unwrap_or(0.0), Instant::now()))
+    };
+    // The change takes a moment to settle.
+    std::thread::sleep(Duration::from_secs(1));
+    let (from, start) = position()?;
+    std::thread::sleep(Duration::from_millis(2500));
+    let (until, end) = position()?;
+    Ok((until - from) / (end - start).as_secs_f32())
+}
+
+/// Whether the measured speed is closer to the wanted one than halfway from normal.
+fn is_applied(wanted: f32, measured: f32) -> bool {
+    (measured - wanted).abs() < (wanted - 1.0).abs() / 2.0
+}
+
 pub fn control(ip: IpAddr, port: u16, action: Action, deadline: Instant) -> Result<(), String> {
     let device = connect(ip, port)?;
     let Some((app, entry, _)) = session(&device)? else {
@@ -283,8 +286,22 @@ pub fn control(ip: IpAddr, port: u16, action: Action, deadline: Instant) -> Resu
             .seek(to, e.media_session_id, Some(time), None)
             .map(drop),
         (Action::Speed(rate), Some(e)) => {
-            let message = json!({ "type": "SET_PLAYBACK_RATE", "mediaSessionId": e.media_session_id, "playbackRate": rate });
-            return request(&device, message).map(drop);
+            let set = |rate: f32| {
+                request(
+                    &device,
+                    json!({ "type": "SET_PLAYBACK_RATE", "mediaSessionId": e.media_session_id, "playbackRate": rate }),
+                )
+            };
+            set(rate)?;
+            // A paused media has no speed to measure.
+            if rate == 1.0 || !matches!(e.player_state, PlayerState::Playing) {
+                return Ok(());
+            }
+            if is_applied(rate, measure_speed(&device, to)?) {
+                return Ok(());
+            }
+            set(1.0)?;
+            return Err("La TV non può cambiare la velocità di questo file. Di solito dipende dall'audio, per esempio AC3 o DTS".into());
         }
         (Action::Subtitle(subtitle), Some(e)) => {
             let message = json!({ "type": "EDIT_TRACKS_INFO", "mediaSessionId": e.media_session_id, "activeTrackIds": active_tracks(subtitle) });
@@ -314,6 +331,16 @@ mod tests {
             supported_media_commands: 0,
         };
         Ok(playback(Some(entry), Volume::from(0.5))?.map(|p| p.finished))
+    }
+
+    #[test]
+    fn recognizes_a_speed_the_tv_ignores() {
+        assert!(is_applied(1.5, 1.46));
+        assert!(is_applied(0.75, 0.8));
+        assert!(!is_applied(1.25, 1.02));
+        assert!(!is_applied(0.5, 1.0));
+        // Stuck.
+        assert!(!is_applied(0.5, 0.0));
     }
 
     #[test]

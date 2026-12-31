@@ -1,6 +1,7 @@
 mod chromecast;
 mod device;
 mod dlna;
+mod ffmpeg;
 mod media;
 
 use std::{
@@ -12,7 +13,7 @@ use std::{
 use device::{Action, Device, Devices, NO_ANSWER, Playback, Protocol};
 use media::{Shared, SharedFile};
 use serde::Serialize;
-use tauri::{Manager, State, async_runtime};
+use tauri::{Manager, RunEvent, State, async_runtime};
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -52,7 +53,8 @@ fn devices(devices: State<Devices>) -> Vec<Device> {
     devices
 }
 
-#[tauri::command]
+// Off the main thread, because it waits for FFmpeg to read the file.
+#[tauri::command(async)]
 fn share_file(
     path: PathBuf,
     shared: State<Shared>,
@@ -165,6 +167,12 @@ pub fn run() {
             cast_status,
             cast_control
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while running tauri application")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                // Deletes the extracted subtitles, since nothing is dropped at exit.
+                app.state::<Shared>().lock().unwrap().take();
+            }
+        });
 }

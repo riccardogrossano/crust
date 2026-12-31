@@ -14,6 +14,8 @@ use axum::{
 };
 use tower_http::services::ServeFile;
 
+use crate::ffmpeg::{self, Extraction};
+
 /// Tells DLNA devices that they can jump to any point; without it they refuse to seek.
 pub const DLNA_FEATURES: &str =
     "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000";
@@ -28,9 +30,26 @@ pub struct SharedFile {
 
 #[derive(Clone)]
 pub struct Subtitle {
-    /// The language suffix of the file name, such as `it` in `film.it.srt`, or empty.
+    /// What the user sees: the language, such as `it` in `film.it.srt`, with a title if the video
+    /// has one (`ita · Forced`), or a file name. Empty for `film.srt`.
     pub label: String,
-    path: PathBuf,
+    pub language: String,
+    source: Source,
+}
+
+#[derive(Clone)]
+enum Source {
+    File(PathBuf),
+    Embedded(Arc<Extraction>, usize),
+}
+
+impl Subtitle {
+    fn read(&self) -> std::io::Result<Vec<u8>> {
+        match &self.source {
+            Source::File(path) => std::fs::read(path),
+            Source::Embedded(extraction, index) => extraction.read(*index),
+        }
+    }
 }
 
 /// Only the file chosen last, with its subtitles, is reachable from the LAN, behind an unguessable URL.
@@ -52,7 +71,9 @@ impl SharedFile {
             .first_or_octet_stream()
             .to_string();
         let subtitles = if mime.starts_with("video/") {
-            find_subtitles(&path)
+            let mut subtitles = find_subtitles(&path);
+            subtitles.extend(embedded_subtitles(&path, &token));
+            subtitles
         } else {
             Vec::new()
         };
@@ -76,7 +97,8 @@ impl SharedFile {
         let label = path.file_name().unwrap_or_default().to_string_lossy();
         self.subtitles.push(Subtitle {
             label: label.into_owned(),
-            path,
+            language: "und".into(),
+            source: Source::File(path),
         });
         Ok(())
     }
@@ -111,12 +133,36 @@ fn find_subtitles(video: &std::path::Path) -> Vec<Subtitle> {
             };
             Some(Subtitle {
                 label: label.into(),
-                path,
+                language: if label.is_empty() { "und" } else { label }.into(),
+                source: Source::File(path),
             })
         })
         .collect();
     found.sort_by(|a, b| a.label.cmp(&b.label));
     found
+}
+
+/// Subtitles inside the video, extracted in the background.
+fn embedded_subtitles(video: &std::path::Path, token: &str) -> Vec<Subtitle> {
+    let tracks = ffmpeg::tracks(video);
+    if tracks.is_empty() {
+        return Vec::new();
+    }
+    let Some(extraction) = Extraction::start(video, &tracks, token).map(Arc::new) else {
+        return Vec::new();
+    };
+    tracks
+        .into_iter()
+        .enumerate()
+        .map(|(index, track)| Subtitle {
+            label: match track.title {
+                Some(title) => format!("{} · {title}", track.language),
+                None => track.language.clone(),
+            },
+            language: track.language,
+            source: Source::Embedded(extraction.clone(), index),
+        })
+        .collect()
 }
 
 /// Chromecast only reads WebVTT, so SRT is converted on the fly.
@@ -182,13 +228,13 @@ async fn serve_subtitle(
     Path((token, subtitle)): Path<(String, usize)>,
 ) -> Response {
     let file = shared.lock().unwrap().clone();
-    let path = file
+    let subtitle = file
         .filter(|file| file.token == token)
-        .and_then(|file| Some(file.subtitles.get(subtitle)?.path.clone()));
-    let Some(path) = path else {
+        .and_then(|file| file.subtitles.get(subtitle).cloned());
+    let Some(subtitle) = subtitle else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    match tokio::task::spawn_blocking(|| std::fs::read(path)).await {
+    match tokio::task::spawn_blocking(move || subtitle.read()).await {
         Ok(Ok(bytes)) => {
             with_cors(([(header::CONTENT_TYPE, "text/vtt")], to_vtt(bytes)).into_response())
         }
@@ -255,9 +301,10 @@ mod tests {
     fn finds_and_serves_only_the_subtitles_of_the_video() {
         let dir = std::env::temp_dir().join(format!("crust-subs-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        for name in ["film.mp4", "film.en.vtt", "film2.srt", "film.txt"] {
+        for name in ["film.en.vtt", "film2.srt", "film.txt"] {
             std::fs::write(dir.join(name), "WEBVTT\n").unwrap();
         }
+        std::fs::write(dir.join("film.mp4"), "not a video").unwrap();
         let srt = b"1\r\n00:00:01,500 --> 00:00:02,000\r\nPerch\xe9, s\xec\r\n";
         std::fs::write(dir.join("film.it.srt"), srt).unwrap();
 
@@ -287,6 +334,30 @@ mod tests {
         );
         assert!(request(port, &format!("{token}/2")).starts_with("HTTP/1.1 404"));
         assert!(request(port, "wrong/1").starts_with("HTTP/1.1 404"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn serves_the_subtitles_inside_the_video() {
+        let dir = std::env::temp_dir().join(format!("crust-embedded-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let Some(video) = ffmpeg::make_test_video(&dir) else {
+            eprintln!("skipped: FFmpeg is not installed");
+            return;
+        };
+        let file = SharedFile::new(video).unwrap();
+        let labels: Vec<_> = file.subtitles.iter().map(|s| s.label.as_str()).collect();
+        assert_eq!(labels, ["ita · Completi", "eng"]);
+        let text = String::from_utf8(file.subtitles[1].read().unwrap()).unwrap();
+        assert!(
+            text.starts_with("WEBVTT") && text.contains("Perché sì"),
+            "{text}"
+        );
+
+        let extracted = std::env::temp_dir().join(format!("crust-{}", file.token));
+        assert!(extracted.is_dir());
+        drop(file);
+        assert!(!extracted.exists());
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
