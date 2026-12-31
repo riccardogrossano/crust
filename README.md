@@ -79,4 +79,4 @@ Technical decisions and the tests done on a real TV are in [CLAUDE.md](CLAUDE.md
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The app includes the licenses of the libraries it uses, in `licenses.txt`.

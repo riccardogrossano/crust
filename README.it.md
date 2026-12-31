@@ -79,4 +79,4 @@ Le scelte tecniche e le prove fatte su una TV vera sono in [CLAUDE.md](CLAUDE.md
 
 ## Licenza
 
-[MIT](LICENSE)
+[MIT](LICENSE). L'app include le licenze delle librerie che usa, in `licenses.txt`.

@@ -10,7 +10,7 @@ npm run tauri dev                              # sviluppo
 npm run build                                  # typecheck + build frontend
 npx tauri build --debug --bundles app          # Crust.app in src-tauri/target/debug/bundle/macos/
 npm test                                       # test dell'interfaccia (la prima volta: npx playwright install webkit)
-npx prettier@3 --check src tests index.html
+npx prettier@3 --check src tests scripts index.html
 cd src-tauri && cargo test --lib && cargo clippy --all-targets && cargo fmt --check
 ```
 
@@ -25,6 +25,7 @@ Avviato a mano da GitHub, `release.yml` prova solo le build e non crea release. 
 
 ## Struttura
 
+- `scripts/licenses.mjs`: raccoglie le licenze delle librerie in `licenses.txt`, incluso nell'app a ogni `tauri build`. Si ferma se per una libreria non trova il testo
 - `src-tauri/src/lib.rs`: comandi Tauri, stato condiviso, timeout di 20 s sulle chiamate Cast (bloccanti)
 - `src-tauri/src/media.rs`: server HTTP da cui la TV scarica il file. Espone alla LAN solo l'ultimo file scelto e i suoi sottotitoli, dietro un token casuale: non allargare questa superficie
 - `src-tauri/src/device.rs`: tipi comuni a Chromecast e DLNA
