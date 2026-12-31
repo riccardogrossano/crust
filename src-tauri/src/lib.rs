@@ -1,13 +1,15 @@
 mod chromecast;
+mod device;
+mod dlna;
 mod media;
 
 use std::{
-    net::{IpAddr, Ipv4Addr},
+    net::Ipv4Addr,
     path::PathBuf,
     time::{Duration, Instant},
 };
 
-use chromecast::{Action, Device, Devices, Playback};
+use device::{Action, Device, Devices, NO_ANSWER, Playback, Protocol};
 use media::{Shared, SharedFile};
 use serde::Serialize;
 use tauri::{Manager, State, async_runtime};
@@ -28,7 +30,7 @@ fn labels(file: &SharedFile) -> Vec<String> {
     file.subtitles.iter().map(|s| s.label.clone()).collect()
 }
 
-/// Runs a blocking Cast exchange, giving up when the device stops answering.
+/// Runs a blocking exchange with a device, giving up when the device stops answering.
 /// The blocked thread cannot be killed, so `task` gets the deadline after which it must not act.
 async fn with_timeout<T: Send + 'static>(
     task: impl FnOnce(Instant) -> Result<T, String> + Send + 'static,
@@ -39,13 +41,15 @@ async fn with_timeout<T: Send + 'static>(
         async_runtime::spawn_blocking(move || task(deadline)),
     )
     .await
-    .map_err(|_| chromecast::NO_ANSWER.to_string())?
+    .map_err(|_| NO_ANSWER.to_string())?
     .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
 fn devices(devices: State<Devices>) -> Vec<Device> {
-    devices.lock().unwrap().values().cloned().collect()
+    let mut devices: Vec<_> = devices.lock().unwrap().values().cloned().collect();
+    devices.sort_by(|a, b| (&a.protocol, &a.name).cmp(&(&b.protocol, &b.name)));
+    devices
 }
 
 #[tauri::command]
@@ -78,8 +82,7 @@ fn add_subtitle(path: PathBuf, shared: State<Shared>) -> Result<Vec<String>, Str
 
 #[tauri::command]
 async fn cast_load(
-    ip: IpAddr,
-    port: u16,
+    device: Device,
     subtitle: Option<usize>,
     shared: State<'_, Shared>,
     media_port: State<'_, MediaPort>,
@@ -89,18 +92,51 @@ async fn cast_load(
         .unwrap()
         .clone()
         .ok_or("Scegli prima un file")?;
-    let url = file.url(media_port.0, ip)?;
-    with_timeout(move |deadline| chromecast::load(ip, port, &file, url, subtitle, deadline)).await
+    let media_port = media_port.0;
+    with_timeout(move |deadline| match device.protocol {
+        Protocol::Chromecast { ip, port } => {
+            let url = file.url(media_port, ip)?;
+            chromecast::load(ip, port, &file, url, subtitle, deadline)
+        }
+        Protocol::Dlna {
+            ip, av_transport, ..
+        } => dlna::load(&av_transport, &file, &file.url(media_port, ip)?, deadline),
+    })
+    .await
 }
 
 #[tauri::command]
-async fn cast_status(ip: IpAddr, port: u16) -> Result<Option<Playback>, String> {
-    with_timeout(move |_| chromecast::status(ip, port)).await
+async fn cast_status(
+    device: Device,
+    shared: State<'_, Shared>,
+) -> Result<Option<Playback>, String> {
+    let token = shared.lock().unwrap().as_ref().map(|f| f.token.clone());
+    with_timeout(move |_| match device.protocol {
+        Protocol::Chromecast { ip, port } => chromecast::status(ip, port),
+        Protocol::Dlna {
+            av_transport,
+            rendering_control,
+            ..
+        } => dlna::status(
+            &av_transport,
+            &rendering_control,
+            &token.unwrap_or_default(),
+        ),
+    })
+    .await
 }
 
 #[tauri::command]
-async fn cast_control(ip: IpAddr, port: u16, action: Action) -> Result<(), String> {
-    with_timeout(move |deadline| chromecast::control(ip, port, action, deadline)).await
+async fn cast_control(device: Device, action: Action) -> Result<(), String> {
+    with_timeout(move |deadline| match device.protocol {
+        Protocol::Chromecast { ip, port } => chromecast::control(ip, port, action, deadline),
+        Protocol::Dlna {
+            av_transport,
+            rendering_control,
+            ..
+        } => dlna::control(&av_transport, &rendering_control, action, deadline),
+    })
+    .await
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -117,6 +153,7 @@ pub fn run() {
 
             let devices = Devices::default();
             chromecast::discover(devices.clone())?;
+            dlna::discover(devices.clone());
             app.manage(devices);
             Ok(())
         })

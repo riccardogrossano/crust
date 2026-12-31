@@ -1,7 +1,5 @@
 use std::{
-    collections::HashMap,
     net::IpAddr,
-    sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
@@ -16,49 +14,14 @@ use rust_cast::{
         receiver::{Application, CastDeviceApp, Volume},
     },
 };
-use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::media::SharedFile;
+use crate::{
+    device::{Action, Device, Devices, Playback, Protocol, check},
+    media::SharedFile,
+};
 
 const RECEIVER: &str = "receiver-0";
-pub const NO_ANSWER: &str = "Il dispositivo non risponde";
-
-#[derive(Clone, Serialize)]
-pub struct Device {
-    id: String,
-    name: String,
-    ip: IpAddr,
-    port: u16,
-}
-
-pub type Devices = Arc<Mutex<HashMap<String, Device>>>;
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Action {
-    Play,
-    Pause,
-    Seek(f32),
-    Stop,
-    Volume(f32),
-    Mute(bool),
-    Speed(f32),
-    /// Position in the list of subtitles sent with the media, or none.
-    Subtitle(Option<usize>),
-}
-
-#[derive(Serialize)]
-pub struct Playback {
-    /// Our receiver app is still open, but its media reached the end.
-    finished: bool,
-    paused: bool,
-    time: f32,
-    duration: Option<f32>,
-    volume: Option<f32>,
-    muted: bool,
-    speed: f32,
-}
 
 /// Keeps `devices` up to date for as long as the app runs.
 pub fn discover(devices: Devices) -> mdns_sd::Result<()> {
@@ -92,8 +55,10 @@ fn update(devices: &Devices, event: ServiceEvent) {
             let device = Device {
                 id: id.clone(),
                 name,
-                ip: ip.into(),
-                port: service.get_port(),
+                protocol: Protocol::Chromecast {
+                    ip: ip.into(),
+                    port: service.get_port(),
+                },
             };
             devices.lock().unwrap().insert(id, device);
         }
@@ -115,14 +80,6 @@ fn connect(ip: IpAddr, port: u16) -> Result<CastDevice<'static>, String> {
 
 fn text(error: rust_cast::errors::Error) -> String {
     format!("Errore Chromecast: {error}")
-}
-
-fn check(deadline: Instant) -> Result<(), String> {
-    if Instant::now() < deadline {
-        Ok(())
-    } else {
-        Err(NO_ANSWER.into())
-    }
 }
 
 /// Sends a media command that rust_cast does not offer and waits for the answer.
@@ -294,11 +251,13 @@ fn playback(entry: Option<StatusEntry>, volume: Volume) -> Result<Option<Playbac
             .as_ref()
             .is_some_and(|e| matches!(e.player_state, PlayerState::Paused)),
         // Some receivers report 0 while paused.
-        speed: entry
-            .as_ref()
-            .map(|e| e.playback_rate)
-            .filter(|rate| *rate > 0.0)
-            .unwrap_or(1.0),
+        speed: Some(
+            entry
+                .as_ref()
+                .map(|e| e.playback_rate)
+                .filter(|rate| *rate > 0.0)
+                .unwrap_or(1.0),
+        ),
         time: entry.as_ref().and_then(|e| e.current_time).unwrap_or(0.0),
         duration: entry.and_then(|e| e.media).and_then(|m| m.duration),
         volume: volume.level,

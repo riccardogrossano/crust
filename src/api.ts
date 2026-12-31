@@ -1,11 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
 
+/** Rust also sends the addresses it needs, so always pass the whole object back. */
 export interface Device {
   id: string;
   name: string;
-  ip: string;
-  port: number;
+  kind: 'chromecast' | 'dlna';
 }
+
+export const KINDS = { chromecast: 'Chromecast', dlna: 'DLNA' };
 
 export interface MediaInfo {
   name: string;
@@ -22,7 +24,8 @@ export interface Playback {
   duration: number | null;
   volume: number | null;
   muted: boolean;
-  speed: number;
+  /** Null when the device cannot change it. */
+  speed: number | null;
 }
 
 export type Action =
@@ -40,9 +43,9 @@ export const shareFile = (path: string) =>
   invoke<MediaInfo>('share_file', { path });
 export const addSubtitle = (path: string) =>
   invoke<string[]>('add_subtitle', { path });
-export const castLoad = ({ ip, port }: Device, subtitle: number | null) =>
-  invoke<void>('cast_load', { ip, port, subtitle });
-export const castStatus = ({ ip, port }: Device) =>
-  invoke<Playback | null>('cast_status', { ip, port });
-export const castControl = ({ ip, port }: Device, action: Action) =>
-  invoke<void>('cast_control', { ip, port, action });
+export const castLoad = (device: Device, subtitle: number | null) =>
+  invoke<void>('cast_load', { device, subtitle });
+export const castStatus = (device: Device) =>
+  invoke<Playback | null>('cast_status', { device });
+export const castControl = (device: Device, action: Action) =>
+  invoke<void>('cast_control', { device, action });

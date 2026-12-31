@@ -42,8 +42,8 @@ export function Preview({ media, video, onAirPlay }: PreviewProps) {
       <div className="media placeholder">
         <Icon name="tv" />
         <p>
-          Formato non riproducibile qui né via AirPlay. Il Chromecast potrebbe
-          comunque supportarlo.
+          Formato non riproducibile qui né via AirPlay. La TV potrebbe comunque
+          supportarlo: se via Chromecast non parte, scegli DLNA.
         </p>
       </div>
     );

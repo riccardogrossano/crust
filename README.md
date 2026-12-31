@@ -5,6 +5,7 @@ App desktop (Tauri 2, Rust, React + TypeScript) per trasmettere file locali alla
 | | Video e musica | Foto | Piattaforma |
 |---|---|---|---|
 | Chromecast | sì | sì | tutte |
+| DLNA | sì, anche MKV | dipende dalla TV | tutte |
 | AirPlay | sì | no | solo macOS |
 
 ## Avvio
@@ -22,6 +23,7 @@ l'accesso alla rete locale e le connessioni in entrata: vanno consentiti entramb
 ## Come funziona
 
 - `src-tauri/src/media.rs`: server HTTP che espone in rete solo l'ultimo file scelto, su un URL casuale. La TV scarica il file da qui, quindi l'app deve restare aperta.
+- `src-tauri/src/dlna.rs`: ricerca dei dispositivi (SSDP) e comandi DLNA.
 - `src-tauri/src/chromecast.rs`: ricerca dei dispositivi (mDNS) e comandi Google Cast.
 - `src/Preview.tsx`: anteprima e AirPlay, tramite il menu di sistema di WebKit.
 

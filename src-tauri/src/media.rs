@@ -14,6 +14,10 @@ use axum::{
 };
 use tower_http::services::ServeFile;
 
+/// Tells DLNA devices that they can jump to any point; without it they refuse to seek.
+pub const DLNA_FEATURES: &str =
+    "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000";
+
 #[derive(Clone)]
 pub struct SharedFile {
     pub token: String,
@@ -154,7 +158,19 @@ async fn serve(State(shared): State<Shared>, Path(token): Path<String>, req: Req
     let file = shared.lock().unwrap().clone();
     match file {
         Some(file) if file.token == token => match ServeFile::new(file.path).try_call(req).await {
-            Ok(response) => with_cors(response.into_response()),
+            Ok(response) => {
+                let mut response = with_cors(response.into_response());
+                let headers = response.headers_mut();
+                headers.insert(
+                    "contentfeatures.dlna.org",
+                    HeaderValue::from_static(DLNA_FEATURES),
+                );
+                headers.insert(
+                    "transfermode.dlna.org",
+                    HeaderValue::from_static("Streaming"),
+                );
+                response
+            }
             Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
         },
         _ => StatusCode::NOT_FOUND.into_response(),

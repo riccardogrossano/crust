@@ -1,6 +1,6 @@
 # Crust
 
-App desktop per trasmettere file locali (video, musica, foto) alla TV via Chromecast e AirPlay.
+App desktop per trasmettere file locali (video, musica, foto) alla TV via Chromecast, DLNA e AirPlay.
 Tauri 2 + Rust, React 19 + TypeScript strict, senza librerie UI. Il nome unisce "cast" e "rust".
 
 ## Comandi
@@ -17,11 +17,14 @@ cd src-tauri && cargo test --lib && cargo clippy --all-targets && cargo fmt --ch
 
 - `src-tauri/src/lib.rs`: comandi Tauri, stato condiviso, timeout di 20 s sulle chiamate Cast (bloccanti)
 - `src-tauri/src/media.rs`: server HTTP da cui la TV scarica il file. Espone alla LAN solo l'ultimo file scelto e i suoi sottotitoli, dietro un token casuale: non allargare questa superficie
+- `src-tauri/src/device.rs`: tipi comuni a Chromecast e DLNA
+- `src-tauri/src/dlna.rs`: ricerca SSDP e comandi UPnP (SOAP su HTTP, con `ureq`)
 - `src-tauri/src/chromecast.rs`: ricerca mDNS e comandi Google Cast (`rust_cast`)
 - `src/api.ts`: unico punto che chiama `invoke`; i tipi rispecchiano le struct Rust
-- `src/App.tsx`: scelta o trascinamento dei file, coda e lista dei dispositivi
+- `src/App.tsx`: stato dell'app. TV in alto, coda al centro, lettore sempre in basso (anteprima, o telecomando mentre si trasmette)
+- `src/Queue.tsx`: elenco dei file, con riordino e rimozione; `src/files.ts`: formati supportati
 - `src/Preview.tsx`: anteprima e AirPlay
-- `src/Remote.tsx`: telecomando Chromecast, legge lo stato ogni secondo
+- `src/Remote.tsx`: telecomando per Chromecast e DLNA, legge lo stato ogni secondo
 - `src/Screen.tsx`: schermo TV mostrato durante la trasmissione; `src/Icon.tsx`: icone SVG, stesso tratto per tutte
 - `src/Select.tsx`: menu a tendina; `src/subtitles.ts`: nome della lingua dal suffisso del file
 - `src/Slider.tsx`: cursore per posizione e volume, invia il valore solo al rilascio
@@ -30,10 +33,12 @@ cd src-tauri && cargo test --lib && cargo clippy --all-targets && cargo fmt --ch
 
 - **AirPlay** passa dal menu di sistema di WebKit (`webkitShowPlaybackTargetPicker`) sul tag `<video>`: solo macOS, niente foto. Nessun protocollo AirPlay in Rust.
 - **Chromecast** apre una connessione nuova per ogni comando, così non serve l'heartbeat.
+- **DLNA** usa il lettore della TV: utile per i file che Chromecast non apre. Niente velocità né sottotitoli da file. Alla fine il BRAVIA passa a `STOPPED` senza dire perché: `Remote.tsx` la riconosce se l'ultima posizione era negli ultimi 3 secondi. Una volta è rimasto "in riproduzione" oltre la fine, quindi `dlna.rs` confronta anche posizione e durata. Senza l'intestazione `DLNA_FEATURES` la TV rifiuta i salti.
 - La ricerca mDNS riparte ogni 10 s apposta: `mdns-sd` da sola allunga l'attesa fino a un'ora, e un permesso di rete dato in ritardo sembrerebbe inutile.
 - `signingIdentity: "-"` in `tauri.conf.json` è necessario: senza, `Info.plist` non è legato alla firma e macOS non gestisce il permesso di rete locale.
 - **Sottotitoli e velocità** usano messaggi Cast grezzi (`broadcast_message`), perché `rust_cast` non li offre. I sottotitoli sono file `.srt`/`.vtt` accanto al video (`film.it.srt`) o scelti a mano; gli `.srt` diventano WebVTT al volo. Con AirPlay non ci sono.
 - La lingua dell'audio non si può cambiare: il ricevitore Chromecast standard usa la prima traccia di un MP4.
+- **TV automatica**: usa la prima TV trovata, via Chromecast se c'è, altrimenti via DLNA. Una scelta esplicita resta in `localStorage`. Durante la trasmissione la coda resta sullo stesso dispositivo.
 - La coda sta solo nel frontend: ogni passaggio condivide un file alla volta. Avanza da sola solo a riproduzione completata, mai se la TV è passata ad altro; le foto avanzano solo a mano.
 - I file non vengono convertiti. WebKit e AirPlay non aprono gli MKV.
 
@@ -60,5 +65,6 @@ Provati su un Sony BRAVIA: invio Chromecast, pausa, salto, ripresa e stop (dal c
 - Sottotitoli e velocità: provati sul BRAVIA dal codice Rust (la TV scarica i file e accetta i comandi; resa a schermo non verificata). I pulsanti e i salti di 10 secondi solo con una TV simulata.
 - Non provati: Windows, Linux, foto e musica su Chromecast.
 - Da indagare: qualche comando Chromecast sembra rispondere lentamente, non si sa quale.
-- Proposta, non ancora decisa: convertire gli MKV in MP4 temporanei con `ffmpeg`.
+- DLNA: provati sul BRAVIA dal codice Rust con un MKV H.264/AAC avvio, pausa, salto, volume, muto, fine e passaggio da Chromecast. Pulsanti e coda solo con una TV simulata.
+- Il BRAVIA riproduce bene anche un MKV H.265 1080p via Chromecast (audio e video confermati dall'utente).
 - Icona: il sorgente è `src-tauri/icons/icon.svg`; `npx tauri icon src-tauri/icons/icon.svg` rigenera i formati (crea anche `android/`, `ios/` e `64x64.png`, che non servono).

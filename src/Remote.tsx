@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   castControl,
   castStatus,
+  KINDS,
   type Action,
   type Device,
   type Playback,
@@ -25,6 +26,7 @@ interface RemoteProps {
 
 const MAX_FAILURES = 3;
 const SKIP_SECONDS = 10;
+const END_SECONDS = 3;
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 const clock = (seconds: number) =>
@@ -49,14 +51,20 @@ export function Remote({
     let timer: number;
     let active = true;
     let failures = 0;
+    let atEnd = false;
     const poll = async () => {
       try {
         const status = await castStatus(device);
         if (!active) return;
-        if (!status) return onEnd(false);
+        // Many DLNA TVs just stop at the end, without saying why.
+        if (!status) return onEnd(atEnd && !stopping.current);
         // A photo has no end: it stays on screen until the user moves on.
         if (status.finished && !isImage) return onEnd(!stopping.current);
         failures = 0;
+        atEnd =
+          device.kind === 'dlna' &&
+          !!status.duration &&
+          status.time > status.duration - END_SECONDS;
         setPlayback(status);
       } catch (error) {
         if (!active) return;
@@ -107,8 +115,16 @@ export function Remote({
       <p className="hint" role="status">
         {!playback
           ? 'Caricamento…'
-          : `${playback.paused && !isImage ? 'In pausa' : 'In riproduzione'} su ${device.name}`}
+          : `${playback.paused && !isImage ? 'In pausa' : 'In riproduzione'} su ${device.name} via ${KINDS[device.kind]}`}
       </p>
+      <button
+        className="stop"
+        disabled={busy}
+        onClick={() => void send('stop')}
+      >
+        <Icon name="stop" />
+        Interrompi
+      </button>
       {playback && !isImage && playback.duration && (
         <Slider
           label="Posizione"
@@ -179,39 +195,6 @@ export function Remote({
       </div>
       {playback && !isImage && (
         <div className="options">
-          {subtitles.length > 0 && (
-            <Select
-              label="Sottotitoli"
-              value={String(subtitle ?? '')}
-              disabled={busy}
-              onChange={value =>
-                void send({ subtitle: value === '' ? null : Number(value) })
-              }
-            >
-              <option value="">Nessuno</option>
-              {subtitles.map((name, i) => (
-                <option key={i} value={i}>
-                  {subtitleName(name)}
-                </option>
-              ))}
-            </Select>
-          )}
-          <Select
-            label="Velocità"
-            value={String(playback.speed)}
-            disabled={busy}
-            onChange={value => void send({ speed: Number(value) })}
-          >
-            {SPEEDS.map(speed => (
-              <option key={speed} value={speed}>
-                {speed === 1 ? 'Normale' : `${speed.toLocaleString('it')}×`}
-              </option>
-            ))}
-          </Select>
-        </div>
-      )}
-      <div className="bar">
-        {playback && !isImage && (
           <div className="volume">
             <button
               className="round quiet"
@@ -234,12 +217,39 @@ export function Remote({
               />
             )}
           </div>
-        )}
-        <button disabled={busy} onClick={() => void send('stop')}>
-          <Icon name="stop" />
-          Interrompi
-        </button>
-      </div>
+          {device.kind === 'chromecast' && subtitles.length > 0 && (
+            <Select
+              label="Sottotitoli"
+              value={String(subtitle ?? '')}
+              disabled={busy}
+              onChange={value =>
+                void send({ subtitle: value === '' ? null : Number(value) })
+              }
+            >
+              <option value="">Nessuno</option>
+              {subtitles.map((name, i) => (
+                <option key={i} value={i}>
+                  {subtitleName(name)}
+                </option>
+              ))}
+            </Select>
+          )}
+          {playback.speed !== null && (
+            <Select
+              label="Velocità"
+              value={String(playback.speed)}
+              disabled={busy}
+              onChange={value => void send({ speed: Number(value) })}
+            >
+              {SPEEDS.map(speed => (
+                <option key={speed} value={speed}>
+                  {speed === 1 ? 'Normale' : `${speed.toLocaleString('it')}×`}
+                </option>
+              ))}
+            </Select>
+          )}
+        </div>
+      )}
     </>
   );
 }
