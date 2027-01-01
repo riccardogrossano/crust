@@ -44,8 +44,11 @@ test('pauses and skips from the keyboard', async ({ app, page }) => {
   // Not on a control, which would use the keys itself.
   await page.locator('.player .name').click();
   await page.keyboard.press('ArrowRight');
+  // A command sent before the last one is over is ignored.
+  await expect(page.getByText('01:15 / 10:00')).toBeVisible();
   await expect(app.button('Pausa')).toBeEnabled();
   await page.keyboard.press('ArrowLeft');
+  await expect(page.getByText('01:05 / 10:00')).toBeVisible();
   await expect(app.button('Pausa')).toBeEnabled();
   await page.keyboard.press('Space');
   await expect(app.button('Riproduci')).toBeEnabled();

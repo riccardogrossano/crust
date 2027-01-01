@@ -9,6 +9,8 @@ test('commands the TV from the native menu', async ({ app, page }) => {
   expect(await enabled()).toBe(true);
   await app.calls();
   await app.menuItem('forward');
+  // A command sent before the last one is over is ignored.
+  await expect(page.getByText('01:15 / 10:00')).toBeVisible();
   await expect(app.button('Pausa')).toBeEnabled();
   await app.menuItem('mute');
   await expect(app.button('Riattiva audio')).toBeEnabled();
