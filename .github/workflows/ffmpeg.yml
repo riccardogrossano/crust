@@ -1,6 +1,6 @@
-name: FFmpeg
+name: FFmpeg for Windows
 
-# Builds the FFmpeg that goes inside the app, only when its script changes: see scripts/ffmpeg.sh.
+# Built on Linux, where it is simpler. The other systems build their own: see .github/actions/ffmpeg.
 on:
   workflow_call:
 
@@ -9,44 +9,15 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: aarch64-apple-darwin
-            os: macos-latest
-          - target: x86_64-apple-darwin
-            os: macos-latest
-          # The oldest Ubuntu that Tauri supports, so that it also runs on older systems.
-          - target: x86_64-unknown-linux-gnu
-            os: ubuntu-22.04
-          - target: x86_64-pc-windows-msvc
-            os: ubuntu-22.04
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - id: cache
-        uses: actions/cache@v6
+      - uses: ./.github/actions/ffmpeg
         with:
-          path: src-tauri/binaries
-          key: ffmpeg-${{ matrix.target }}-${{ hashFiles('scripts/ffmpeg.sh') }}
-      - name: Install the build tools
-        if: steps.cache.outputs.cache-hit != 'true'
-        run: |
-          if [ "$RUNNER_OS" = macOS ]; then
-            brew install meson nasm ninja pkgconf
-          else
-            sudo apt-get update
-            sudo apt-get install -y libz-mingw-w64-dev mingw-w64 nasm ninja-build pkg-config zlib1g-dev
-            pipx install meson
-          fi
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: scripts/ffmpeg.sh ${{ matrix.target }}
-      # Keeps the files executable, unlike an artifact made of single files.
-      - run: tar -cf ffmpeg.tar -C src-tauri binaries
+          target: x86_64-pc-windows-msvc
       - uses: actions/upload-artifact@v7
         with:
-          name: ffmpeg-${{ matrix.target }}
-          path: ffmpeg.tar
+          name: ffmpeg-windows
+          path: src-tauri/binaries
           retention-days: 7

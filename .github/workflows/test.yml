@@ -58,10 +58,15 @@ jobs:
         working-directory: src-tauri
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - if: runner.os == 'Windows'
+        uses: actions/download-artifact@v8
         with:
-          name: ffmpeg-${{ matrix.target }}
-      - run: tar -xf ../ffmpeg.tar
+          name: ffmpeg-windows
+          path: src-tauri/binaries
+      - if: runner.os != 'Windows'
+        uses: ./.github/actions/ffmpeg
+        with:
+          target: ${{ matrix.target }}
       - name: Install Tauri and test dependencies
         if: runner.os == 'Linux'
         run: |

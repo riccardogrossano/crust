@@ -1,0 +1,31 @@
+name: FFmpeg
+description: Builds the FFmpeg that goes inside the app, or takes it from the cache until scripts/ffmpeg.sh changes.
+
+inputs:
+  target:
+    description: The Rust target of the app.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # One built on a newer system may not run on an older one.
+    - id: system
+      shell: bash
+      run: echo "name=$ImageOS" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache@v6
+      with:
+        path: src-tauri/binaries
+        key: ffmpeg-${{ inputs.target }}-${{ steps.system.outputs.name }}-${{ hashFiles('scripts/ffmpeg.sh') }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = macOS ]; then
+          brew install meson nasm ninja pkgconf
+        else
+          sudo apt-get update
+          sudo apt-get install -y nasm ninja-build pkg-config zlib1g-dev ${{ contains(inputs.target, 'windows') && 'libz-mingw-w64-dev mingw-w64' || '' }}
+          pipx install meson
+        fi
+        scripts/ffmpeg.sh ${{ inputs.target }}

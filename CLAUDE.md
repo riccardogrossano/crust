@@ -28,7 +28,7 @@ Gli aggiornamenti sono firmati con una chiave nostra: la parte pubblica è in `t
 
 - `scripts/licenses.mjs`: raccoglie le licenze delle librerie in `licenses.txt`, incluso nell'app a ogni `tauri build`. Si ferma se per una libreria non trova il testo
 - `site/`: pagina di presentazione (HTML, CSS e poco JavaScript, in italiano e inglese), pubblicata da `pages.yml` su GitHub Pages. I link ai file seguono da soli l'ultima release
-- `scripts/ffmpeg.sh`: compila la versione ridotta di FFmpeg (con dav1d per AV1) in `src-tauri/binaries`, con il solo necessario a `ffmpeg.rs`: un formato o filtro nuovo va aggiunto lì. `ffmpeg.yml` lo esegue per i quattro sistemi e ne conserva il risultato finché lo script non cambia. I nomi iniziano con `crust-` perché i pacchetti Linux li mettono in `/usr/bin`
+- `scripts/ffmpeg.sh`: compila la versione ridotta di FFmpeg (con dav1d per AV1) in `src-tauri/binaries`, con il solo necessario a `ffmpeg.rs`: un formato o filtro nuovo va aggiunto lì. Su GitHub lo esegue `.github/actions/ffmpeg`, che ne conserva il risultato finché lo script non cambia; `ffmpeg.yml` prepara quello per Windows, compilato su Linux. I nomi iniziano con `crust-` perché i pacchetti Linux li mettono in `/usr/bin`
 - `src-tauri/src/lib.rs`: comandi Tauri, stato condiviso, timeout di 20 s sulle chiamate Cast (bloccanti)
 - `src-tauri/src/media.rs`: server HTTP da cui la TV scarica il file. Espone alla LAN solo l'ultimo file scelto e i suoi sottotitoli, dietro un token casuale: non allargare questa superficie
 - `src-tauri/src/update.rs`: aggiornamento dell'app; `src/update.ts` ne tiene lo stato, `src/UpdateNotice.tsx` è l'avviso in alto, `src/Settings.tsx` la finestra delle impostazioni (lingua e aggiornamenti), aperta dal pulsante in alto o dal menu
