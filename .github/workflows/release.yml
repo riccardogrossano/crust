@@ -77,4 +77,6 @@ jobs:
         with:
           releaseId: ${{ needs.draft.outputs.id }}
           args: --config src-tauri/tauri.release.conf.json ${{ matrix.target && format('--target {0}', matrix.target) }}
+          # latest.json already holds the signatures.
+          uploadUpdaterSignatures: false
           uploadWorkflowArtifacts: ${{ github.event_name == 'workflow_dispatch' }}
