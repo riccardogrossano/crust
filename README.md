@@ -99,4 +99,6 @@ Technical decisions and the tests done on a real TV are in [CLAUDE.md](CLAUDE.md
 
 ## License
 
-[MIT](LICENSE). The app includes the licenses of the libraries it uses, in `licenses.txt`.
+Copyright © 2026 Riccardo Grossano. Crust is free software under the [GNU GPL 3.0](LICENSE) or any later version, and comes with no warranty: you can use, change and share it, and whoever gets your version must be able to get its code under the same license.
+
+The app includes the licenses of the libraries it uses, in `licenses.txt`.
