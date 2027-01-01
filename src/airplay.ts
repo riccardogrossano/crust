@@ -1,4 +1,5 @@
 import type { Action, Device, Playback } from './api';
+import { t } from './language';
 
 // WebKit-only: AirPlay sends what a video element plays, so there is one, never shown.
 interface AirPlayVideo extends HTMLVideoElement {
@@ -60,11 +61,9 @@ export const airPlayLoad = async (url: string, start: number) => {
   if (video.readyState < HTMLMediaElement.HAVE_METADATA)
     await new Promise((resolve, reject) => {
       video.addEventListener('loadedmetadata', resolve, { once: true });
-      video.addEventListener(
-        'error',
-        () => reject('Il Mac non riesce ad aprire questo file.'),
-        { once: true },
-      );
+      video.addEventListener('error', () => reject(t('macCannotOpen')), {
+        once: true,
+      });
     });
   video.currentTime = start;
   await video.play();

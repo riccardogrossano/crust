@@ -76,6 +76,8 @@ export const prepareAudio = (
 export const getThumbnail = (time: number) =>
   invoke<ArrayBuffer>('thumbnail', { time });
 export const keepAwake = (on: boolean) => invoke<void>('keep_awake', { on });
+export const enablePlaybackMenu = (on: boolean) =>
+  invoke<void>('enable_playback_menu', { on });
 export const cancelPrepare = () => invoke<void>('cancel_prepare');
 /** The newer version that can be installed, if any. */
 export const checkUpdate = () => invoke<string | null>('check_update');

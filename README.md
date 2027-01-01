@@ -6,7 +6,7 @@
 
 A desktop app that sends the videos, music and photos on your computer to your TV, via Chromecast, AirPlay or DLNA.
 
-Developed and tested on macOS. The code is meant to support Windows and Linux too, but it has not been tried there yet. The interface is in Italian only.
+Developed and tested on macOS. The code is meant to support Windows and Linux too, but it has not been tried there yet. The interface is in English, Italian, Spanish, French or German, like your computer; you can change it in the settings.
 
 ## Download
 
@@ -37,9 +37,9 @@ The TV downloads the file from your computer, so Crust must stay open. Closing i
 - **Recent files:** the last 20 files you opened, with the point you reached in videos. Files that no longer exist disappear on their own.
 - **Subtitles:** `.srt` and `.vtt` files next to the video (`film.srt`, `film.en.srt`), picked by hand or embedded in the video.
 - **Audio language and speed:** change them while watching; playback resumes from the same point.
-- **Keyboard:** while casting, space to pause and the left and right arrows to skip 10 seconds.
+- **Keyboard:** while casting, space to pause and the left and right arrows to skip 10 seconds. The same commands, and a few more, are in the *Playback* menu.
 - **Locked screen:** the computer does not go to sleep on its own while casting (Linux needs systemd). Closing the lid still interrupts playback.
-- **Updates:** at startup Crust asks GitHub whether there is a newer version, and installs it only if you choose to. Nothing else is sent. Version 0.1.0 does not have this: update it by hand.
+- **Updates:** at startup Crust asks GitHub whether there is a newer version, and installs it only if you choose to. You can also check at any time from the menu, with *Help → Check for Updates*, or in the settings. Nothing else is sent. Version 0.1.0 does not have this: update it by hand.
 
 ## What works with what
 

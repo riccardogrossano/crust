@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use tauri::{AppHandle, State, ipc::Channel};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-use crate::restart::restart;
+use crate::{language::t, restart::restart};
 
 /// The update found by the last check.
 #[derive(Default)]
@@ -33,7 +33,7 @@ pub async fn install_update(
     found: State<'_, Found>,
 ) -> Result<(), String> {
     let update = found.0.lock().unwrap().clone();
-    let update = update.ok_or("Nessun aggiornamento da installare")?;
+    let update = update.ok_or(t("noUpdate"))?;
     let mut done = 0;
     update
         .download_and_install(
@@ -47,7 +47,7 @@ pub async fn install_update(
             || {},
         )
         .await
-        .map_err(|e| format!("Aggiornamento non riuscito: {e}"))?;
+        .map_err(|e| format!("{}: {e}", t("updateFailed")))?;
     // On Windows the installer has already closed the app, and opens it again.
     restart(&app);
     Ok(())

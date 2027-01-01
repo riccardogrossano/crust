@@ -5,7 +5,8 @@ use std::{
 };
 
 use crate::{
-    device::{Action, Device, Devices, NO_ANSWER, Playback, Protocol, check},
+    device::{Action, Device, Devices, Playback, Protocol, check, no_answer},
+    language::t,
     media::{DLNA_FEATURES, SharedFile},
 };
 
@@ -155,8 +156,8 @@ fn escape(text: &str) -> String {
 
 fn call(url: &str, service: &str, action: &str, arguments: &str) -> Result<String, String> {
     let failed = |e: ureq::Error| match e {
-        ureq::Error::Timeout(_) => NO_ANSWER.to_string(),
-        e => format!("Errore DLNA: {e}"),
+        ureq::Error::Timeout(_) => no_answer(),
+        e => format!("{}: {e}", t("dlnaError")),
     };
     let body = format!(
         r#"<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body><u:{action} xmlns:u="{service}"><InstanceID>0</InstanceID>{arguments}</u:{action}></s:Body></s:Envelope>"#
@@ -172,13 +173,13 @@ fn call(url: &str, service: &str, action: &str, arguments: &str) -> Result<Strin
         return Ok(xml);
     }
     let code = tag(&xml, "errorCode").unwrap_or_else(|| response.status().to_string());
-    Err(format!("La TV ha rifiutato il comando {action} ({code})"))
+    Err(format!("{} {action} ({code})", t("refused")))
 }
 
 fn transport_state(url: &str) -> Result<String, String> {
     let info = call(url, AV_TRANSPORT, "GetTransportInfo", "")?;
     if tag(&info, "CurrentTransportStatus").as_deref() == Some("ERROR_OCCURRED") {
-        return Err("La TV non riesce a riprodurre questo file".into());
+        return Err(t("cannotPlay").into());
     }
     Ok(tag(&info, "CurrentTransportState").unwrap_or_default())
 }
@@ -229,10 +230,7 @@ pub fn load(
             };
         }
         if opening && is_stopped(&state) {
-            return Err(
-                "La TV non riesce a riprodurre il file: formato non supportato o computer non raggiungibile"
-                    .into(),
-            );
+            return Err(t("loadFailed").into());
         }
         opening |= state == "TRANSITIONING";
         std::thread::sleep(Duration::from_millis(300));
@@ -332,7 +330,7 @@ pub fn control(
             format!("<DesiredMute>{}</DesiredMute>", u8::from(muted)),
         ),
         Action::Speed(_) | Action::Subtitle(_) => {
-            return Err("Non disponibile con DLNA".into());
+            return Err(t("notWithDlna").into());
         }
     }
     .map(|_| true)

@@ -77,12 +77,12 @@ header h1 {
   margin-right: auto;
 }
 
-header .select {
+header > .select {
   flex: 0 1 280px;
 }
 
 /* The menu is alone in the bar: its label is for screen readers. */
-header .select span {
+header > .select span {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -240,6 +240,42 @@ button.round.primary .icon {
 
 button.quiet {
   background: transparent;
+}
+
+/* Settings */
+
+dialog[open] {
+  display: grid;
+  gap: 16px;
+  width: min(480px, calc(100vw - 48px));
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: inherit;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+dialog h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+dialog .version {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+dialog .close {
+  justify-self: end;
 }
 
 /* Choosing files */

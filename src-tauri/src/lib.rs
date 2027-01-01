@@ -3,7 +3,9 @@ mod chromecast;
 mod device;
 mod dlna;
 mod ffmpeg;
+mod language;
 mod media;
+mod menu;
 mod restart;
 mod update;
 
@@ -15,8 +17,9 @@ use std::{
 };
 
 use awake::Awake;
-use device::{Action, Device, Devices, NO_ANSWER, Playback, Protocol};
+use device::{Action, Device, Devices, Playback, Protocol, no_answer};
 use ffmpeg::Preparing;
+use language::t;
 use media::{Shared, SharedFile};
 use serde::Serialize;
 use tauri::{
@@ -78,7 +81,7 @@ async fn with_timeout<T: Send + 'static>(
         async_runtime::spawn_blocking(move || task(deadline)),
     )
     .await
-    .map_err(|_| NO_ANSWER.to_string())?
+    .map_err(|_| no_answer())?
     .map_err(|e| e.to_string())?
 }
 
@@ -115,7 +118,7 @@ fn missing_files(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 #[tauri::command]
 fn add_subtitle(path: PathBuf, shared: State<Shared>) -> Result<Vec<String>, String> {
     let mut shared = shared.lock().unwrap();
-    let file = shared.as_mut().ok_or("Scegli prima un file")?;
+    let file = shared.as_mut().ok_or(t("chooseFileFirst"))?;
     file.add_subtitle(path)?;
     Ok(labels(file))
 }
@@ -131,18 +134,14 @@ async fn prepare_audio(
     port: State<'_, MediaPort>,
     preparing: State<'_, Arc<Preparing>>,
 ) -> Result<Option<MediaInfo>, String> {
-    let file = shared
-        .lock()
-        .unwrap()
-        .clone()
-        .ok_or("Scegli prima un file")?;
+    let file = shared.lock().unwrap().clone().ok_or(t("chooseFileFirst"))?;
     let token = file.token.clone();
     let preparing = preparing.inner().clone();
     let task = move || {
         let Some(index) = track else {
             return Ok(Some(file.with_prepared(None)));
         };
-        let audio = file.audio.get(index).ok_or("Traccia audio non trovata")?;
+        let audio = file.audio.get(index).ok_or(t("noAudioTrack"))?;
         let name = format!("{}-{index}", file.token);
         let prepared = preparing.run(
             &file.path,
@@ -200,11 +199,7 @@ async fn cast_load(
     media_port: State<'_, MediaPort>,
     casting: State<'_, Casting>,
 ) -> Result<(), String> {
-    let file = shared
-        .lock()
-        .unwrap()
-        .clone()
-        .ok_or("Scegli prima un file")?;
+    let file = shared.lock().unwrap().clone().ok_or(t("chooseFileFirst"))?;
     let media_port = media_port.0;
     *casting.0.lock().unwrap() = Some((device.clone(), file.token.clone()));
     with_timeout(move |deadline| match device.protocol {
@@ -287,7 +282,11 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
+            language::load(app.handle());
+            menu::create(app.handle())?;
+            app.on_menu_event(menu::choose);
             ffmpeg::clean();
             app.manage(Casting::default());
             app.manage(Awake::default());
@@ -315,6 +314,9 @@ pub fn run() {
             thumbnail,
             cancel_prepare,
             keep_awake,
+            menu::enable_playback_menu,
+            language::language,
+            language::set_language,
             cast_load,
             cast_status,
             cast_control,

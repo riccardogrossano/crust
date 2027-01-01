@@ -7,7 +7,11 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-pub const NO_ANSWER: &str = "Il dispositivo non risponde";
+use crate::language::t;
+
+pub fn no_answer() -> String {
+    t("noAnswer").into()
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Device {
@@ -66,6 +70,6 @@ pub fn check(deadline: Instant) -> Result<(), String> {
     if Instant::now() < deadline {
         Ok(())
     } else {
-        Err(NO_ANSWER.into())
+        Err(no_answer())
     }
 }

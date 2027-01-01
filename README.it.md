@@ -6,7 +6,7 @@
 
 App desktop per trasmettere alla TV i video, la musica e le foto che hai sul computer, via Chromecast, AirPlay o DLNA.
 
-Sviluppata e provata su macOS. Il codice è pensato anche per Windows e Linux, dove però non è ancora stata provata.
+Sviluppata e provata su macOS. Il codice è pensato anche per Windows e Linux, dove però non è ancora stata provata. L'interfaccia è in italiano, inglese, spagnolo, francese o tedesco, come il computer; puoi cambiare lingua nelle impostazioni.
 
 ## Download
 
@@ -37,9 +37,9 @@ La TV scarica il file dal computer, quindi Crust deve restare aperta. Quando la 
 - **Recenti:** gli ultimi 20 file aperti, con il punto a cui eri arrivato nei video. I file che non esistono più spariscono da soli.
 - **Sottotitoli:** file `.srt` e `.vtt` accanto al video (`film.srt`, `film.it.srt`), scelti a mano o incorporati nel video.
 - **Lingua dell'audio e velocità:** si cambiano durante la visione, che riprende dallo stesso punto.
-- **Tastiera:** durante la trasmissione, spazio per la pausa e frecce sinistra e destra per saltare di 10 secondi.
+- **Tastiera:** durante la trasmissione, spazio per la pausa e frecce sinistra e destra per saltare di 10 secondi. Gli stessi comandi, e qualcuno in più, sono nel menu *Riproduzione*.
 - **Schermo bloccato:** il computer non va in stop da solo mentre trasmette (su Linux serve systemd). Chiudere il coperchio interrompe comunque la trasmissione.
-- **Aggiornamenti:** all'avvio Crust chiede a GitHub se c'è una versione più recente, e la installa solo se lo scegli. Non invia altro. La 0.1.0 non ha questa funzione: va aggiornata a mano.
+- **Aggiornamenti:** all'avvio Crust chiede a GitHub se c'è una versione più recente, e la installa solo se lo scegli. Puoi controllare anche in qualsiasi momento dal menu *Aiuto → Controlla aggiornamenti* o dalle impostazioni. Non invia altro. La 0.1.0 non ha questa funzione: va aggiornata a mano.
 
 ## Cosa funziona con cosa
 

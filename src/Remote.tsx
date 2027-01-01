@@ -9,10 +9,12 @@ import {
   type Playback,
 } from './api';
 import { Icon } from './Icon';
+import { useMenu } from './menu';
 import { Select } from './Select';
 import { SeekBar } from './SeekBar';
 import { Slider } from './Slider';
 import { SubtitleSelect } from './SubtitleSelect';
+import { currentLanguage, t } from './language';
 
 interface RemoteProps {
   device: Device;
@@ -73,7 +75,7 @@ export function Remote({
           !isImage &&
           !stopping.current
         ) {
-          onError('La TV non riesce a riprodurre questo file.');
+          onError(t('cannotPlay'));
           return onEnd(false, position.current);
         }
         // A photo has no end: it stays on screen until the user moves on.
@@ -129,6 +131,19 @@ export function Remote({
     void send({ seek: Math.min(target, playback.duration ?? target) });
   };
 
+  // While a command is on its way the buttons are off, and so is the menu.
+  const ready = !busy && !!playback;
+  const toggle = () => void send(playback?.paused ? 'play' : 'pause');
+  useMenu({
+    play: () => ready && !isImage && toggle(),
+    back: () => ready && !isImage && skip(-SKIP_SECONDS),
+    forward: () => ready && !isImage && skip(SKIP_SECONDS),
+    mute: () => ready && !isImage && void send({ mute: !playback.muted }),
+    previous: () => !busy && onPrevious?.(),
+    next: () => !busy && onNext?.(),
+    stop: () => !busy && void send('stop'),
+  });
+
   // No list of dependencies: the keys must act on what is on screen now.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -140,25 +155,26 @@ export function Remote({
       const users = isArrow ? 'input, select' : 'button, select';
       if (event.target instanceof Element && event.target.matches(users))
         return;
+      if (document.querySelector('dialog[open]')) return;
       event.preventDefault();
-      if (busy || !playback || isImage) return;
+      if (!ready || isImage) return;
       if (isArrow)
         skip(event.key === 'ArrowLeft' ? -SKIP_SECONDS : SKIP_SECONDS);
-      else if (!event.repeat) void send(playback.paused ? 'play' : 'pause');
+      else if (!event.repeat) toggle();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const playLabel = playback?.paused ? 'Riproduci' : 'Pausa';
-  const muteLabel = playback?.muted ? 'Riattiva audio' : 'Muto';
+  const playLabel = playback?.paused ? t('play') : t('pause');
+  const muteLabel = playback?.muted ? t('unmute') : t('mute');
 
   return (
     <>
       <p className="hint" role="status">
         {!playback
-          ? 'Caricamento…'
-          : `${playback.paused && !isImage ? 'In pausa' : 'In riproduzione'} su ${deviceName(device)}`}
+          ? t('loading')
+          : `${playback.paused && !isImage ? t('pausedOn') : t('playingOn')} ${deviceName(device)}`}
       </p>
       <button
         className="stop"
@@ -166,7 +182,7 @@ export function Remote({
         onClick={() => void send('stop')}
       >
         <Icon name="stop" />
-        Interrompi
+        {t('stop')}
       </button>
       {playback && !isImage && playback.duration && (
         <SeekBar
@@ -181,8 +197,8 @@ export function Remote({
         {(onPrevious || onNext) && (
           <button
             className="round"
-            aria-label="Precedente"
-            title="Precedente"
+            aria-label={t('previous')}
+            title={t('previous')}
             disabled={busy || !onPrevious}
             onClick={onPrevious}
           >
@@ -192,8 +208,8 @@ export function Remote({
         {!isImage && (
           <button
             className="round"
-            aria-label="Indietro di 10 secondi"
-            title="Indietro di 10 secondi (←)"
+            aria-label={t('back10')}
+            title={`${t('back10')} (←)`}
             disabled={busy || !playback}
             onClick={() => skip(-SKIP_SECONDS)}
           >
@@ -204,9 +220,9 @@ export function Remote({
           <button
             className="round primary"
             aria-label={playLabel}
-            title={`${playLabel} (spazio)`}
+            title={`${playLabel} (${t('space')})`}
             disabled={busy || !playback}
-            onClick={() => void send(playback?.paused ? 'play' : 'pause')}
+            onClick={toggle}
           >
             <Icon name={playback?.paused ? 'play' : 'pause'} />
           </button>
@@ -214,8 +230,8 @@ export function Remote({
         {!isImage && (
           <button
             className="round"
-            aria-label="Avanti di 10 secondi"
-            title="Avanti di 10 secondi (→)"
+            aria-label={t('forward10')}
+            title={`${t('forward10')} (→)`}
             disabled={busy || !playback}
             onClick={() => skip(SKIP_SECONDS)}
           >
@@ -225,8 +241,8 @@ export function Remote({
         {(onPrevious || onNext) && (
           <button
             className="round"
-            aria-label="Successivo"
-            title="Successivo"
+            aria-label={t('next')}
+            title={t('next')}
             disabled={busy || !onNext}
             onClick={onNext}
           >
@@ -269,14 +285,16 @@ export function Remote({
           )}
           {playback.speed !== null && (
             <Select
-              label="Velocità"
+              label={t('speed')}
               value={String(playback.speed)}
               disabled={busy}
               onChange={value => void send({ speed: Number(value) })}
             >
               {SPEEDS.map(speed => (
                 <option key={speed} value={speed}>
-                  {speed === 1 ? 'Normale' : `${speed.toLocaleString('it')}×`}
+                  {speed === 1
+                    ? t('normal')
+                    : `${speed.toLocaleString(currentLanguage())}×`}
                 </option>
               ))}
             </Select>

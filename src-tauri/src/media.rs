@@ -14,7 +14,10 @@ use axum::{
 };
 use tower_http::services::ServeFile;
 
-use crate::ffmpeg::{self, Job, Prepared, Track};
+use crate::{
+    ffmpeg::{self, Job, Prepared, Track},
+    language::t,
+};
 
 /// Tells DLNA devices that they can jump to any point; without it they refuse to seek.
 pub const DLNA_FEATURES: &str =
@@ -63,7 +66,7 @@ pub type Shared = Arc<Mutex<Option<SharedFile>>>;
 impl SharedFile {
     pub fn new(path: PathBuf) -> Result<Self, String> {
         if !path.is_file() {
-            return Err("File non trovato".into());
+            return Err(t("fileNotFound").into());
         }
         let token = new_token(&path);
         let mime = mime_of(&path);
@@ -111,7 +114,7 @@ impl SharedFile {
 
     pub fn add_subtitle(&mut self, path: PathBuf) -> Result<(), String> {
         if !path.is_file() || !is_subtitle(&path) {
-            return Err("Scegli un file di sottotitoli .srt o .vtt".into());
+            return Err(t("chooseSubtitles").into());
         }
         let label = path.file_name().unwrap_or_default().to_string_lossy();
         self.subtitles.push(Subtitle {
@@ -123,7 +126,7 @@ impl SharedFile {
     }
 
     pub fn url(&self, port: u16, reachable_from: IpAddr) -> Result<String, String> {
-        let ip = local_ip(reachable_from).map_err(|e| format!("Rete non disponibile: {e}"))?;
+        let ip = local_ip(reachable_from).map_err(|e| format!("{}: {e}", t("noNetwork")))?;
         Ok(format!("http://{ip}:{port}/{}", self.token))
     }
 }

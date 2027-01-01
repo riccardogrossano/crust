@@ -8,6 +8,7 @@ export default defineConfig({
   use: {
     // The engine Tauri uses on macOS.
     ...devices['Desktop Safari'],
+    locale: 'it-IT',
     baseURL: 'http://localhost:4173',
     viewport: { width: 720, height: 760 },
   },

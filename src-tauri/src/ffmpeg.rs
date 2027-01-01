@@ -9,6 +9,8 @@ use std::{
 
 use serde_json::Value;
 
+use crate::language::t;
+
 const COPY: &[&str] = &["-c:a", "copy"];
 const STEREO: &[&str] = &["-c:a", "aac", "-ac", "2", "-b:a", "192k"];
 
@@ -155,7 +157,7 @@ pub fn thumbnail(video: &Path, time: f32) -> Option<Vec<u8>> {
 /// A copy is about as big as the original. Leaves some room for the system.
 fn require_space(video: &Path, dir: &TempDir) -> std::io::Result<()> {
     if fs4::available_space(&dir.0)? < video.metadata()?.len() + 2_000_000_000 {
-        return Err(std::io::Error::other("non c'è abbastanza spazio su disco"));
+        return Err(std::io::Error::other(t("noSpace")));
     }
     Ok(())
 }
@@ -191,9 +193,9 @@ impl Preparing {
         name: &str,
         on_progress: impl Fn(f32),
     ) -> Result<Option<Prepared>, String> {
-        const FAILED: &str = "La preparazione del file non è riuscita";
-        let failed = |e: std::io::Error| format!("{FAILED}: {e}");
-        let ffmpeg = tool("ffmpeg").ok_or("Per preparare il file serve FFmpeg")?;
+        let message = t("prepareFailed");
+        let failed = |e: std::io::Error| format!("{message}: {e}");
+        let ffmpeg = tool("ffmpeg").ok_or(t("needsFfmpeg"))?;
         let dir = TempDir::new(name).map_err(failed)?;
         require_space(video, &dir).map_err(failed)?;
         let path = dir.0.join("video.mkv");
@@ -218,12 +220,12 @@ impl Preparing {
             if running.is_some() {
                 let _ = child.kill();
                 let _ = child.wait();
-                return Err("Un altro file è già in preparazione".into());
+                return Err(t("alreadyPreparing").into());
             }
             *running = Some(child);
         }
         // Ends when FFmpeg does, also if it is cancelled.
-        for line in BufReader::new(progress.ok_or(FAILED)?)
+        for line in BufReader::new(progress.ok_or(message)?)
             .lines()
             .map_while(Result::ok)
         {
@@ -239,7 +241,7 @@ impl Preparing {
             return Ok(None);
         };
         if !child.wait().map_err(failed)?.success() {
-            return Err(FAILED.into());
+            return Err(message.into());
         }
         Ok(Some(Prepared {
             path,

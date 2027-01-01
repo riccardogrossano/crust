@@ -1,5 +1,6 @@
 import { fileName, fileType } from './files';
 import { Icon } from './Icon';
+import { t } from './language';
 
 interface QueueProps {
   files: string[];
@@ -25,7 +26,7 @@ export function Queue({
   };
 
   return (
-    <ul className="queue" aria-label="Coda">
+    <ul className="queue" aria-label={t('queue')}>
       {files.map((path, i) => {
         const name = fileName(path);
         const active = path === current;
@@ -39,13 +40,13 @@ export function Queue({
             >
               <Icon name={fileType(path)} />
               <span>{name}</span>
-              {active && casting && <strong>In onda</strong>}
+              {active && casting && <strong>{t('onAir')}</strong>}
             </button>
             <div className="actions">
               <button
                 className="round quiet"
-                aria-label={`Sposta su ${name}`}
-                title="Sposta su"
+                aria-label={`${t('moveUp')} ${name}`}
+                title={t('moveUp')}
                 disabled={i === 0}
                 onClick={() => move(i, i - 1)}
               >
@@ -53,8 +54,8 @@ export function Queue({
               </button>
               <button
                 className="round quiet"
-                aria-label={`Sposta giù ${name}`}
-                title="Sposta giù"
+                aria-label={`${t('moveDown')} ${name}`}
+                title={t('moveDown')}
                 disabled={i === files.length - 1}
                 onClick={() => move(i, i + 1)}
               >
@@ -62,8 +63,8 @@ export function Queue({
               </button>
               <button
                 className="round quiet"
-                aria-label={`Togli ${name} dalla coda`}
-                title="Togli dalla coda"
+                aria-label={t('removeFile', { name })}
+                title={t('remove')}
                 disabled={disabled || (active && casting)}
                 onClick={() => onChange(files.filter(file => file !== path))}
               >

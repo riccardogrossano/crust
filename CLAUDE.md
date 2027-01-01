@@ -29,7 +29,10 @@ Gli aggiornamenti sono firmati con una chiave nostra: la parte pubblica è in `t
 - `scripts/licenses.mjs`: raccoglie le licenze delle librerie in `licenses.txt`, incluso nell'app a ogni `tauri build`. Si ferma se per una libreria non trova il testo
 - `src-tauri/src/lib.rs`: comandi Tauri, stato condiviso, timeout di 20 s sulle chiamate Cast (bloccanti)
 - `src-tauri/src/media.rs`: server HTTP da cui la TV scarica il file. Espone alla LAN solo l'ultimo file scelto e i suoi sottotitoli, dietro un token casuale: non allargare questa superficie
-- `src-tauri/src/update.rs`: aggiornamento dell'app; `src/UpdateNotice.tsx` è l'avviso in alto
+- `src-tauri/src/update.rs`: aggiornamento dell'app; `src/update.ts` ne tiene lo stato, `src/UpdateNotice.tsx` è l'avviso in alto, `src/Settings.tsx` la finestra delle impostazioni (lingua e aggiornamenti), aperta dal pulsante in alto o dal menu
+- `src-tauri/Info.plist` dichiara le lingue per i testi di macOS; le cartelle `src-tauri/*.lproj/` traducono la richiesta di accesso alla rete
+- `src-tauri/src/restart.rs`: riavvio dopo un aggiornamento. Su macOS fa riaprire l'app dal sistema, altrimenti la finestra resta dietro alle altre
+- `src-tauri/src/menu.rs`: menu nativo; manda l'id della voce alla pagina, che la esegue con `useMenu` (`src/menu.ts`). Spazio e frecce restano in `Remote.tsx`: come tasti del menu non arriverebbero più a pulsanti e cursori
 - `src-tauri/tauri.release.conf.json`: usato solo da `release.yml`, perché creare i file per gli aggiornamenti richiede la chiave privata
 - `src-tauri/src/device.rs`: tipi comuni a Chromecast e DLNA
 - `src-tauri/src/dlna.rs`: ricerca SSDP e comandi UPnP (SOAP su HTTP, con `ureq`)
@@ -61,7 +64,7 @@ Gli aggiornamenti sono firmati con una chiave nostra: la parte pubblica è in `t
 - **Sottotitoli incorporati**: `ffmpeg` li estrae in una cartella temporanea appena si apre il file; quelli a immagini (PGS) sono esclusi. L'app aperta dal Finder non ha il PATH del terminale: per questo si cercano anche le cartelle di Homebrew.
 - **Lingua dell'audio e velocità**: Chromecast usa sempre la prima traccia del file. `prepare_audio` crea una copia MKV con la sola traccia scelta: identica per cambiare lingua (pochi secondi), in AAC stereo solo per cambiare velocità o se la TV non la aprirebbe (80 s per un film di 2 h 52). Poi `App.tsx` riprende dallo stesso punto. Copie e sottotitoli stanno in `crust-media` nella cartella temporanea, svuotata all'avvio e alla chiusura. Non usare lì l'identificativo dell'app: è la cartella di WebKit.
 - **Computer sveglio**: mentre si trasmette `awake.rs` impedisce lo stop per inattività e il rallentamento in background (con `backgroundThrottling` per i timer della pagina). Schermo spento e blocco non fermano nulla; il coperchio chiuso sì. Su Windows usa `SetThreadExecutionState`, su Linux `systemd-inhibit`, che blocca anche lo stop chiesto a mano; lì il rallentamento in background non è gestito.
-- **Aggiornamenti**: un solo controllo all'avvio su `latest.json` dell'ultima release pubblicata; se fallisce non si mostra nulla. Installare riavvia l'app, quindi è bloccato mentre si trasmette. Le bozze non contano finché non si pubblicano.
+- **Aggiornamenti**: un controllo all'avvio su `latest.json` dell'ultima release pubblicata, che se fallisce non mostra nulla, e uno a richiesta, che invece dice l'esito. Installare riavvia l'app, quindi è bloccato mentre si trasmette. Le bozze non contano finché non si pubblicano.
 - **Alla chiusura** Crust ferma la TV, solo se sta ancora riproducendo il nostro file (`stop_ours`), e aspetta al massimo 4 s.
 - **TV automatica**: Chromecast, poi AirPlay (se il formato lo permette), poi DLNA. Una scelta esplicita resta in `localStorage`. Durante la trasmissione la coda resta sullo stesso dispositivo.
 - **File che la TV non apre** (per esempio AAC 5.1): Chromecast accetta il `LOAD` e poi lo scarta come se fosse finito. `Remote.tsx` li riconosce perché la posizione non ha mai superato 0, mostra l'errore e ferma la coda.
@@ -80,7 +83,7 @@ Gli aggiornamenti sono firmati con una chiave nostra: la parte pubblica è in `t
 ## Regole
 
 - Prima di trasmettere sulla TV vera chiedere all'utente e controllare se c'è un'altra app in uso: l'invio la sostituisce. Leggere lo stato non disturba.
-- Testi dell'interfaccia in italiano; commenti nel codice in inglese, solo per spiegare un perché.
+- Ogni testo mostrato all'utente sta in `locales/`, un file per lingua (italiano, inglese, spagnolo, francese, tedesco), usato sia dalla pagina sia da Rust: nel codice c'è solo `t('chiave')` (`src/language.ts`, `language.rs`). Un testo nuovo va in tutti i file, e `cargo test` lo controlla. Una lingua nuova: il suo file, le liste in `language.ts` e `language.rs`, `Info.plist` e una cartella `.lproj` elencata in `tauri.conf.json`. La lingua è quella del computer, inglese se manca, oppure quella scelta nelle impostazioni, salvata nel file `language` della cartella di configurazione; cambiarla aggiorna subito pagina e menu. `t` va chiamata durante il render, mai in una costante del modulo: la lingua si carica dopo i moduli e può cambiare. I test sono in italiano, tranne `tests/english.spec.ts`; commenti nel codice in inglese, solo per spiegare un perché.
 - Nessuna libreria UI: HTML nativo e `src/App.css`, con i colori nelle variabili in cima. L'accento ruggine è solo per l'azione principale, i cursori e il focus. Non aggiungerne senza chiederlo. Named exports, nessun `any`, nessun `React.FC`.
 - Elementi interattivi con testo visibile o `aria-label`.
 - Il README è in due lingue: `README.md` in inglese, `README.it.md` in italiano. Ogni modifica va fatta in entrambi.
@@ -98,6 +101,7 @@ Provati su un Sony BRAVIA: invio Chromecast, pausa, salto, ripresa e stop (dal c
 - Connessione Chromecast con `TCP_NODELAY`: provati sul BRAVIA dal codice Rust avvio, pausa, ripresa, salto e stop (0,2-0,4 s a comando, avvio circa 4 s).
 - Stop impedito su Windows e Linux: mai provato su un computer vero.
 - Aggiornamento provato su un Mac Apple con due versioni di prova e un server locale: installa, riavvia, rifiuta un file manomesso. Mai provato da una release vera, né su Windows e Linux.
+- Menu nativo: le voci che agiscono sulla pagina provate con eventi simulati; aspetto su Windows e Linux mai visto.
 - Scorciatoie da tastiera (spazio e frecce, in `Remote.tsx`): provate solo con una TV simulata.
 - DLNA: provati sul BRAVIA dal codice Rust con un MKV H.264/AAC avvio, pausa, salto, volume, muto, fine e passaggio da Chromecast. Pulsanti e coda solo con una TV simulata.
 - Il BRAVIA riproduce bene anche un MKV H.265 1080p via Chromecast (audio e video confermati dall'utente).

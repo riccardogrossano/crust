@@ -2,8 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <!-- The languages for what macOS adds itself, such as items in the Edit menu. -->
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>it</string>
+    <string>es</string>
+    <string>fr</string>
+    <string>de</string>
+  </array>
   <key>NSLocalNetworkUsageDescription</key>
-  <string>Serve per trovare le TV in rete e inviare loro i contenuti.</string>
+  <string>Used to find the TVs on the network and send them your files.</string>
   <key>NSBonjourServices</key>
   <array>
     <string>_googlecast._tcp</string>

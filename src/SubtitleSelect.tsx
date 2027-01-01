@@ -1,5 +1,6 @@
 import { Select } from './Select';
 import { subtitleName } from './subtitles';
+import { t } from './language';
 
 const ADD = 'add';
 
@@ -21,7 +22,7 @@ export function SubtitleSelect({
 }: SubtitleSelectProps) {
   return (
     <Select
-      label="Sottotitoli"
+      label={t('subtitles')}
       value={String(value ?? '')}
       disabled={disabled}
       onChange={chosen => {
@@ -29,13 +30,13 @@ export function SubtitleSelect({
         else onChange(chosen === '' ? null : Number(chosen));
       }}
     >
-      <option value="">Nessuno</option>
+      <option value="">{t('none')}</option>
       {subtitles.map((name, i) => (
         <option key={i} value={i}>
           {subtitleName(name)}
         </option>
       ))}
-      {onAdd && <option value={ADD}>Scegli un file…</option>}
+      {onAdd && <option value={ADD}>{t('chooseFile')}</option>}
     </Select>
   );
 }

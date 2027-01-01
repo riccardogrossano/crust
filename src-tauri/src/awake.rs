@@ -29,7 +29,7 @@ mod platform {
     impl Activity {
         /// Also keeps macOS from slowing the app down when its window is not visible.
         pub fn start() -> Self {
-            let reason = NSString::from_str("Trasmissione alla TV");
+            let reason = NSString::from_str(crate::language::t("casting"));
             let options = NSActivityOptions::UserInitiated;
             Self(NSProcessInfo::processInfo().beginActivityWithOptions_reason(options, &reason))
         }
@@ -80,7 +80,7 @@ mod platform {
             // `cat` ends when its input closes, so the block never outlives Crust, even after a crash.
             let child = Command::new("systemd-inhibit")
                 .args(["--what=sleep:idle", "--who=Crust"])
-                .args(["--why=Trasmissione alla TV", "cat"])
+                .args([&format!("--why={}", crate::language::t("casting")), "cat"])
                 .stdin(Stdio::piped())
                 .stdout(Stdio::null())
                 .spawn();

@@ -1,3 +1,4 @@
+import { t } from './language';
 const EXTENSIONS = {
   video: ['mp4', 'm4v', 'mov', 'webm', 'mkv'],
   audio: ['mp3', 'm4a', 'aac', 'flac', 'wav', 'ogg'],
@@ -21,7 +22,7 @@ export const unsupported = (paths: string[]) => {
   const extensions = [...new Set(names.map(extension))]
     .join(', ')
     .toUpperCase();
-  return `formato non supportato${extensions && ` (${extensions})`}`;
+  return `${t('unsupported')}${extensions && ` (${extensions})`}`;
 };
 
 export const fileName = (path: string) => path.split(/[\\/]/).pop()!;

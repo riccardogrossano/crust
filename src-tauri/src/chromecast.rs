@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 
 use crate::{
     device::{Action, Device, Devices, Playback, Protocol, check},
+    language::t,
     media::SharedFile,
 };
 
@@ -111,7 +112,7 @@ fn connect(ip: IpAddr, port: u16) -> Result<CastDevice, String> {
 }
 
 fn text(error: impl Display) -> String {
-    format!("Errore Chromecast: {error}")
+    format!("{}: {error}", t("chromecastError"))
 }
 
 /// Sends a media command that rust_cast does not offer and waits for the answer.
@@ -137,7 +138,7 @@ fn request(device: &CastDevice, mut message: Value) -> Result<Status, String> {
             _ => {}
         }
     }
-    Err("La TV ha rifiutato il comando".into())
+    Err(t("refused").into())
 }
 
 fn active_tracks(subtitle: Option<usize>) -> Vec<usize> {
@@ -186,28 +187,26 @@ pub fn load(
         })
         .collect();
     let status = request(
-            &device,
-            json!({
-                "type": "LOAD",
-                "sessionId": app.session_id,
-                "autoplay": true,
-                "currentTime": start,
-                // Otherwise the TV keeps the speed of the previous file.
-                "playbackRate": 1,
-                "activeTrackIds": active_tracks(subtitle),
-                "media": {
-                    "contentId": url,
-                    "contentType": file.mime,
-                    "streamType": stream_type.to_string(),
-                    // rust_cast cannot read the status the TV sends back when `images` is missing.
-                    "metadata": { "metadataType": 0, "title": file.name(), "images": [] },
-                    "tracks": tracks,
-                },
-            }),
-        )
-    .map_err(|e| {
-        format!("La TV non riesce a riprodurre il file: formato non supportato o computer non raggiungibile ({e})")
-    })?;
+        &device,
+        json!({
+            "type": "LOAD",
+            "sessionId": app.session_id,
+            "autoplay": true,
+            "currentTime": start,
+            // Otherwise the TV keeps the speed of the previous file.
+            "playbackRate": 1,
+            "activeTrackIds": active_tracks(subtitle),
+            "media": {
+                "contentId": url,
+                "contentType": file.mime,
+                "streamType": stream_type.to_string(),
+                // rust_cast cannot read the status the TV sends back when `images` is missing.
+                "metadata": { "metadataType": 0, "title": file.name(), "images": [] },
+                "tracks": tracks,
+            },
+        }),
+    )
+    .map_err(|e| format!("{} ({e})", t("loadFailed")))?;
     // The user was already told it failed. Stop only this media: a retry may be playing by now.
     check(deadline).inspect_err(|_| {
         if let Some(entry) = status.entries.first() {
@@ -259,7 +258,7 @@ fn playback(entry: Option<StatusEntry>, volume: Volume) -> Result<Option<Playbac
         Some(entry) => match (entry.player_state, entry.idle_reason) {
             (PlayerState::Idle, Some(IdleReason::Finished)) => true,
             (PlayerState::Idle, Some(IdleReason::Error)) => {
-                return Err("La TV non riesce a riprodurre questo file".into());
+                return Err(t("cannotPlay").into());
             }
             (PlayerState::Idle, _) => return Ok(None),
             _ => false,

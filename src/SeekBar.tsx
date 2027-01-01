@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { MediaInfo } from './api';
 import { Slider } from './Slider';
 import { useThumbnail } from './thumbnail';
+import { t } from './language';
 
 interface SeekBarProps {
   media: MediaInfo;
@@ -28,7 +29,7 @@ export function SeekBar({
 
   return (
     <Slider
-      label="Posizione"
+      label={t('position')}
       value={value}
       max={duration}
       step={1}

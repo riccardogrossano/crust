@@ -3,6 +3,7 @@ import { fileName, fileType } from './files';
 import { clearHistory, loadHistory, type Recent } from './recent';
 import { clock } from './SeekBar';
 import { Icon } from './Icon';
+import { t } from './language';
 
 interface HistoryProps {
   onOpen: (path: string) => void;
@@ -21,7 +22,7 @@ export function History({ onOpen, onError }: HistoryProps) {
   return (
     <section className="history" aria-labelledby="history">
       <div className="heading">
-        <h2 id="history">Recenti</h2>
+        <h2 id="history">{t('recent')}</h2>
         <button
           className="quiet"
           onClick={() => {
@@ -29,7 +30,7 @@ export function History({ onOpen, onError }: HistoryProps) {
             setRecents([]);
           }}
         >
-          Svuota
+          {t('clear')}
         </button>
       </div>
       <ul className="queue">
@@ -38,7 +39,11 @@ export function History({ onOpen, onError }: HistoryProps) {
             <button className="open" title={path} onClick={() => onOpen(path)}>
               <Icon name={fileType(path)} />
               <span>{fileName(path)}</span>
-              {time > 0 && <small>Riprendi da {clock(time)}</small>}
+              {time > 0 && (
+                <small>
+                  {t('resumeFrom')} {clock(time)}
+                </small>
+              )}
             </button>
           </li>
         ))}

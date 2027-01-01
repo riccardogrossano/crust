@@ -20,8 +20,14 @@ interface FakeTv {
   speedWorks: boolean;
   calls: string[];
   awake: boolean;
+  /** Whether the playback menu is on. */
+  playbackMenu: boolean;
+  /** The language chosen in the settings, if any. */
+  language: string | null;
   /** The newer version on GitHub, if any. */
   update: string | null;
+  /** Whether GitHub cannot be reached. */
+  offline: boolean;
   /** Whether installing it fails. */
   updateFails: boolean;
   /** The seconds of the frames asked for. */
@@ -43,6 +49,8 @@ interface Arguments {
   on: boolean;
   stereo: boolean;
   event: string;
+  eventId: number;
+  choice: string | null;
   handler: number;
   onProgress: { toJSON: () => string };
 }
@@ -55,7 +63,7 @@ declare global {
 
 function install() {
   const callbacks = new Map<number, (message: unknown) => void>();
-  const listeners = new Map<string, number>();
+  const listeners = new Map<number, { event: string; handler: number }>();
   let lastId = 0;
   let stopPreparing: (() => void) | undefined;
 
@@ -79,13 +87,18 @@ function install() {
     speedWorks: true,
     calls: [],
     awake: false,
-    update: null,
+    playbackMenu: false,
+    language: sessionStorage.getItem('language'),
+    // Read at startup, so a test sets it and reloads the page.
+    update: sessionStorage.getItem('update'),
+    offline: false,
     updateFails: false,
     frames: [],
     emit: (event, payload) => {
-      const listener = callbacks.get(listeners.get(event) ?? 0);
-      listener?.({ event, id: 1, payload });
-      return !!listener;
+      const found = [...listeners].filter(([, l]) => l.event === event);
+      for (const [id, { handler }] of found)
+        callbacks.get(handler)?.({ event, id, payload });
+      return found.length > 0;
     },
   };
   window.tv = tv;
@@ -165,9 +178,21 @@ function install() {
   const run = async (command: string, a: Arguments): Promise<unknown> => {
     switch (command) {
       case 'plugin:event|listen':
-        listeners.set(a.event, a.handler);
-        return ++lastId;
+        listeners.set(++lastId, { event: a.event, handler: a.handler });
+        return lastId;
       case 'plugin:event|unlisten':
+        listeners.delete(a.eventId);
+        return null;
+      case 'set_language':
+      case 'language':
+        if (command === 'set_language') tv.language = a.choice;
+        return {
+          current:
+            tv.language ?? (navigator.language === 'it-IT' ? 'it' : 'en'),
+          choice: tv.language,
+        };
+      case 'enable_playback_menu':
+        tv.playbackMenu = a.on;
         return null;
       case 'keep_awake':
         tv.awake = a.on;
@@ -175,7 +200,10 @@ function install() {
       case 'missing_files':
         return a.paths.filter(path => tv.missing.includes(path));
       case 'check_update':
+        if (tv.offline) throw 'offline';
         return tv.update;
+      case 'plugin:app|version':
+        return '1.2.3';
       case 'devices':
         return tv.devices;
       case 'cast_status':
@@ -280,6 +308,12 @@ export class App {
 
   /** The commands sent since the last time. */
   calls = () => this.page.evaluate(() => window.tv.calls.splice(0));
+
+  /** Chooses an item of the native menu, by its id in menu.rs. */
+  menuItem = (id: string) =>
+    expect
+      .poll(() => this.page.evaluate(id => window.tv.emit('menu', id), id))
+      .toBe(true);
 
   drop = (paths: string[]) =>
     expect
