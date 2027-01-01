@@ -4,6 +4,11 @@
 
 # Crust
 
+[![Latest version](https://img.shields.io/github/v/release/riccardogrossano/crust?label=version&color=f27a45)](https://github.com/riccardogrossano/crust/releases/latest)
+[![Tests](https://github.com/riccardogrossano/crust/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/riccardogrossano/crust/actions/workflows/test.yml)
+[![Release builds](https://github.com/riccardogrossano/crust/actions/workflows/release.yml/badge.svg)](https://github.com/riccardogrossano/crust/actions/workflows/release.yml)
+[![License](https://img.shields.io/github/license/riccardogrossano/crust)](LICENSE)
+
 A desktop app that sends the videos, music and photos on your computer to your TV, via Chromecast, AirPlay or DLNA.
 
 Developed and tested on macOS. The code is meant to support Windows and Linux too, but it has not been tried there yet. The interface is in English, Italian, Spanish, French or German, like your computer; you can change it in the settings.
