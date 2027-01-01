@@ -21,7 +21,8 @@ fn prepare(stereo: bool) -> Option<String> {
         .unwrap();
     assert_eq!(prepared.stereo, stereo);
     assert!(last.get() > 0.9, "{}", last.get());
-    let output = Command::new(tool("ffprobe").unwrap())
+    let output = tool("ffprobe")
+        .unwrap()
         .args(["-v", "error", "-of", "csv=p=0", "-show_entries"])
         .arg("stream=codec_name,channels:stream_tags=language")
         .arg(&prepared.path)
@@ -77,30 +78,28 @@ fn takes_a_small_frame() {
     assert!(thumbnail(&dir.0.join("missing.mkv"), 1.0).is_none());
 }
 
+#[test]
+fn takes_a_frame_of_av1() {
+    // FFmpeg needs another library for it.
+    let Some(ours) = bundled("ffmpeg") else {
+        eprintln!("skipped: run scripts/ffmpeg.sh first");
+        return;
+    };
+    assert!(ours.is_file());
+    let image = thumbnail(&media("av1.mkv"), 1.0).unwrap();
+    assert!(image.starts_with(&[0xff, 0xd8]), "not a JPEG");
+}
+
+fn media(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../tests/media")
+        .join(name)
+}
+
 /// Two AC3 5.1 tracks and two subtitles. None without FFmpeg.
 pub fn make_test_video(dir: &Path) -> Option<PathBuf> {
-    let srt = dir.join("source.txt");
-    std::fs::write(&srt, "1\n00:00:00,500 --> 00:00:01,000\nPerché sì\n").unwrap();
+    tool("ffmpeg")?;
     let video = dir.join("embedded.mkv");
-    let status = Command::new(tool("ffmpeg")?)
-        .args(["-v", "error", "-y", "-f", "lavfi", "-i"])
-        .args(["color=s=64x64:d=2", "-f", "lavfi", "-i"])
-        .args(["anullsrc=cl=5.1:d=2", "-f", "srt", "-i"])
-        .arg(&srt)
-        .args([
-            "-map", "0", "-map", "1", "-map", "1", "-map", "2", "-map", "2",
-        ])
-        .args(["-c:s", "srt", "-c:a", "ac3", "-t", "2"])
-        .args([
-            "-metadata:s:a:0",
-            "language=ita",
-            "-metadata:s:a:1",
-            "language=eng",
-        ])
-        .args(["-metadata:s:s:0", "language=ita", "-metadata:s:s:0"])
-        .args(["title=Completi", "-metadata:s:s:1", "language=eng"])
-        .arg(&video)
-        .status();
-    assert!(status.unwrap().success());
+    std::fs::copy(media("tracks.mkv"), &video).unwrap();
     Some(video)
 }

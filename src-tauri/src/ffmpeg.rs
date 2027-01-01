@@ -1,4 +1,4 @@
-//! Optional: without FFmpeg installed, only separate subtitle files are offered.
+//! Everything that uses FFmpeg. Without it, only separate subtitle files are offered.
 
 use std::{
     io::{BufRead, BufReader},
@@ -82,26 +82,51 @@ impl Drop for TempDir {
     }
 }
 
+/// The reduced FFmpeg inside the app, built by scripts/ffmpeg.sh.
+fn bundled(name: &str) -> Option<PathBuf> {
+    let suffix = std::env::consts::EXE_SUFFIX;
+    let path = if cfg!(test) {
+        let target = env!("TAURI_ENV_TARGET_TRIPLE");
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("binaries/crust-{name}-{target}{suffix}"))
+    } else {
+        let app = std::env::current_exe().ok()?;
+        app.with_file_name(format!("crust-{name}{suffix}"))
+    };
+    path.is_file().then_some(path)
+}
+
+/// The one of the system, for apps built without ours.
 /// Apps opened from the Finder do not get the PATH of the terminal, hence the usual folders.
-fn tool(name: &str) -> Option<PathBuf> {
+fn installed(name: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     std::env::split_paths(&path)
         .chain(["/opt/homebrew/bin".into(), "/usr/local/bin".into()])
-        .map(|dir| {
-            dir.join(name)
-                .with_extension(std::env::consts::EXE_EXTENSION)
-        })
+        .map(|dir| dir.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)))
         .find(|path| path.is_file())
+}
+
+fn tool(name: &str) -> Option<Command> {
+    #[allow(unused_mut)]
+    let mut command = Command::new(bundled(name).or_else(|| installed(name))?);
+    // Otherwise a black window flashes each time.
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    Some(command)
 }
 
 /// What is inside `video`; nothing without FFmpeg.
 pub fn probe(video: &Path) -> Probe {
-    let Some(ffprobe) = tool("ffprobe") else {
+    let Some(mut ffprobe) = tool("ffprobe") else {
         return Probe::default();
     };
     let entries =
         "format=duration:stream=index,codec_type,codec_name,channels:stream_tags=language,title";
-    let output = Command::new(ffprobe)
+    let output = ffprobe
         .args(["-v", "error", "-of", "json", "-show_entries", entries, "-i"])
         .arg(video)
         .stdin(Stdio::null())
@@ -142,7 +167,7 @@ pub fn probe(video: &Path) -> Probe {
 
 /// A small JPEG of `video` at `time`, or just before, which is faster.
 pub fn thumbnail(video: &Path, time: f32) -> Option<Vec<u8>> {
-    let output = Command::new(tool("ffmpeg")?)
+    let output = tool("ffmpeg")?
         .args(["-nostdin", "-v", "error"])
         .args(["-noaccurate_seek", "-ss", &time.max(0.0).to_string(), "-i"])
         .arg(video)
@@ -195,12 +220,12 @@ impl Preparing {
     ) -> Result<Option<Prepared>, String> {
         let message = t("prepareFailed");
         let failed = |e: std::io::Error| format!("{message}: {e}");
-        let ffmpeg = tool("ffmpeg").ok_or(t("needsFfmpeg"))?;
+        let mut ffmpeg = tool("ffmpeg").ok_or(t("needsFfmpeg"))?;
         let dir = TempDir::new(name).map_err(failed)?;
         require_space(video, &dir).map_err(failed)?;
         let path = dir.0.join("video.mkv");
         let stereo = stereo || !track.is_playable();
-        let mut child = Command::new(ffmpeg)
+        let mut child = ffmpeg
             .args(["-nostdin", "-v", "error", "-progress", "pipe:1", "-y", "-i"])
             .arg(video)
             // The capital V leaves out cover pictures.
@@ -261,7 +286,7 @@ impl Job {
     /// Subtitles as WebVTT. One run for all the tracks, since each run reads the whole video.
     pub fn subtitles(video: &Path, tracks: &[Track], name: &str) -> Option<Self> {
         let dir = TempDir::new(name).ok()?;
-        let mut command = Command::new(tool("ffmpeg")?);
+        let mut command = tool("ffmpeg")?;
         command
             .args(["-nostdin", "-v", "error", "-y", "-i"])
             .arg(video);

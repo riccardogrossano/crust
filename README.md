@@ -62,16 +62,6 @@ By default Crust prefers Chromecast, then AirPlay, then DLNA. You can choose ano
 
 Supported formats are MP4, M4V, MOV, WebM, MKV, MP3, M4A, AAC, FLAC, WAV, OGG, JPG, PNG, GIF and WebP. Video is never re-encoded, so the TV must support its format: MP4 with H.264 and AAC is the safest choice.
 
-## FFmpeg (optional)
-
-```sh
-brew install ffmpeg
-```
-
-Crust needs it for the frames, embedded subtitles, the audio language, and the speed of files whose audio the TV cannot speed up, such as AC3. Everything else works without it.
-
-To change language or speed, Crust may create a temporary copy, about as big as the video. It deletes the copy when you open another file or close the app.
-
 ## Building from source
 
 You need Node.js, Rust 1.94 or later and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
@@ -81,6 +71,15 @@ npm install
 npm run tauri dev     # development
 npm run tauri build   # installable app
 ```
+
+The released apps include a reduced [FFmpeg](https://ffmpeg.org), with [dav1d](https://code.videolan.org/videolan/dav1d) for AV1. Crust uses it for the frames on the seek bar, embedded subtitles, the audio language, and the speed of files whose audio the TV cannot speed up, such as AC3. An app built as above uses the FFmpeg installed on your computer, if any. To build and use the reduced one:
+
+```sh
+scripts/ffmpeg.sh     # needs meson, ninja, pkg-config and, on Intel, nasm
+npm run tauri build -- --config '{"bundle":{"externalBin":["binaries/crust-ffmpeg","binaries/crust-ffprobe"]}}'
+```
+
+To change language or speed, Crust may create a temporary copy, about as big as the video. It deletes the copy when you open another file or close the app.
 
 ## Tests
 

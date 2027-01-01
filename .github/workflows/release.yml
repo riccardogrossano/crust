@@ -36,16 +36,21 @@ jobs:
           [ -n "$id" ] || { echo "::error::No release id"; exit 1; }
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
+  ffmpeg:
+    uses: ./.github/workflows/ffmpeg.yml
+
   build:
-    needs: draft
-    if: ${{ !cancelled() && needs.draft.result != 'failure' }}
+    needs: [draft, ffmpeg]
+    if: ${{ !cancelled() && needs.draft.result != 'failure' && needs.ffmpeg.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
+            ffmpeg: x86_64-pc-windows-msvc
           # The oldest Ubuntu that Tauri supports, so that it also runs on older systems.
           - os: ubuntu-22.04
+            ffmpeg: x86_64-unknown-linux-gnu
           - os: macos-latest
             target: aarch64-apple-darwin
           # Intel chips.
@@ -57,6 +62,10 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ffmpeg-${{ matrix.ffmpeg || matrix.target }}
+      - run: tar -xf ffmpeg.tar -C src-tauri
       - uses: actions/setup-node@v7
         with:
           node-version: 24

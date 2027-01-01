@@ -1,7 +1,13 @@
 // Collects the licenses of the libraries inside the app, which must come with every copy of it.
 // Runs before each build: see `beforeBuildCommand` in tauri.conf.json.
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const OUTPUT = 'src-tauri/licenses.txt';
@@ -101,5 +107,9 @@ const sections = [...groups].map(([text, titles]) =>
 );
 const intro =
   'Crust includes the following libraries, each under its own license.';
+// Written by scripts/ffmpeg.sh, for the apps that include it.
+const FFMPEG = 'src-tauri/binaries/licenses.txt';
+if (existsSync(FFMPEG))
+  sections.push(`${line}\n${readFileSync(FFMPEG, 'utf8')}`);
 writeFileSync(OUTPUT, [intro, ...sections].join('\n\n') + '\n');
 console.log(`${OUTPUT}: ${groups.size} license texts`);

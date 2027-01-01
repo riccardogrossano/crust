@@ -28,6 +28,7 @@ Gli aggiornamenti sono firmati con una chiave nostra: la parte pubblica è in `t
 
 - `scripts/licenses.mjs`: raccoglie le licenze delle librerie in `licenses.txt`, incluso nell'app a ogni `tauri build`. Si ferma se per una libreria non trova il testo
 - `site/`: pagina di presentazione (HTML, CSS e poco JavaScript, in italiano e inglese), pubblicata da `pages.yml` su GitHub Pages. I link ai file seguono da soli l'ultima release
+- `scripts/ffmpeg.sh`: compila la versione ridotta di FFmpeg (con dav1d per AV1) in `src-tauri/binaries`, con il solo necessario a `ffmpeg.rs`: un formato o filtro nuovo va aggiunto lì. `ffmpeg.yml` lo esegue per i quattro sistemi e ne conserva il risultato finché lo script non cambia. I nomi iniziano con `crust-` perché i pacchetti Linux li mettono in `/usr/bin`
 - `src-tauri/src/lib.rs`: comandi Tauri, stato condiviso, timeout di 20 s sulle chiamate Cast (bloccanti)
 - `src-tauri/src/media.rs`: server HTTP da cui la TV scarica il file. Espone alla LAN solo l'ultimo file scelto e i suoi sottotitoli, dietro un token casuale: non allargare questa superficie
 - `src-tauri/src/update.rs`: aggiornamento dell'app; `src/update.ts` ne tiene lo stato, `src/UpdateNotice.tsx` è l'avviso in alto, `src/Settings.tsx` la finestra delle impostazioni (lingua e aggiornamenti), aperta dal pulsante in alto o dal menu
@@ -37,7 +38,7 @@ Gli aggiornamenti sono firmati con una chiave nostra: la parte pubblica è in `t
 - `src-tauri/tauri.release.conf.json`: usato solo da `release.yml`, perché creare i file per gli aggiornamenti richiede la chiave privata
 - `src-tauri/src/device.rs`: tipi comuni a Chromecast e DLNA
 - `src-tauri/src/dlna.rs`: ricerca SSDP e comandi UPnP (SOAP su HTTP, con `ureq`)
-- `src-tauri/src/ffmpeg.rs`: tutto ciò che usa `ffmpeg` (facoltativo): tracce, sottotitoli incorporati, copia con audio stereo
+- `src-tauri/src/ffmpeg.rs`: tutto ciò che usa `ffmpeg`: prima quello dentro l'app (`crust-ffmpeg`, `crust-ffprobe`), poi quello installato; tracce, sottotitoli incorporati, copia con audio stereo
 - `src-tauri/src/chromecast.rs`: ricerca mDNS e comandi Google Cast (`rust_cast`)
 - `src/api.ts`: unico punto che chiama `invoke`; i tipi rispecchiano le struct Rust
 - `src-tauri/src/*/tests.rs`: test Rust, un file per modulo
