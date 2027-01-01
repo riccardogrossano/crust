@@ -7,7 +7,7 @@
 [![Ultima versione](https://img.shields.io/github/v/release/riccardogrossano/crust?label=version&color=blue)](https://github.com/riccardogrossano/crust/releases/latest)
 [![Test](https://github.com/riccardogrossano/crust/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/riccardogrossano/crust/actions/workflows/test.yml)
 [![Build delle release](https://github.com/riccardogrossano/crust/actions/workflows/release.yml/badge.svg)](https://github.com/riccardogrossano/crust/actions/workflows/release.yml)
-[![Licenza](https://img.shields.io/github/license/riccardogrossano/crust)](LICENSE)
+[![Licenza](https://img.shields.io/github/license/riccardogrossano/crust?color=blue)](LICENSE)
 
 App desktop per trasmettere alla TV i video, la musica e le foto che hai sul computer, via Chromecast, AirPlay o DLNA.
 
