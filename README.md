@@ -15,8 +15,8 @@ Developed and tested on macOS. The code is meant to support Windows and Linux to
 - **Recent files:** the last 20 files you opened, with the point you reached in videos. Files that no longer exist disappear on their own.
 - **Subtitles:** `.srt` and `.vtt` files next to the video (`film.srt`, `film.en.srt`), picked by hand or embedded in the video.
 - **Audio language and speed:** change them while watching; playback resumes from the same point.
-- **Locked screen:** on macOS the computer does not go to sleep while casting. Closing the lid still interrupts playback.
 - **Keyboard:** while casting, space to pause and the left and right arrows to skip 10 seconds.
+- **Locked screen:** the computer does not go to sleep on its own while casting (Linux needs systemd). Closing the lid still interrupts playback.
 
 ## What works with what
 

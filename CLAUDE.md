@@ -56,7 +56,7 @@ Avviato a mano da GitHub, `release.yml` prova solo le build e non crea release. 
 - **Velocità**: con audio AC3 il BRAVIA accetta il comando e dichiara la nuova velocità, ma resta a 1×. Per questo `control` misura l'avanzamento per circa 4 s e, se non cambia, torna a 1× con un errore. Ogni `LOAD` riparte da 1×, altrimenti resta quella del file precedente.
 - **Sottotitoli incorporati**: `ffmpeg` li estrae in una cartella temporanea appena si apre il file; quelli a immagini (PGS) sono esclusi. L'app aperta dal Finder non ha il PATH del terminale: per questo si cercano anche le cartelle di Homebrew.
 - **Lingua dell'audio e velocità**: Chromecast usa sempre la prima traccia del file. `prepare_audio` crea una copia MKV con la sola traccia scelta: identica per cambiare lingua (pochi secondi), in AAC stereo solo per cambiare velocità o se la TV non la aprirebbe (80 s per un film di 2 h 52). Poi `App.tsx` riprende dallo stesso punto. Copie e sottotitoli stanno in `crust-media` nella cartella temporanea, svuotata all'avvio e alla chiusura. Non usare lì l'identificativo dell'app: è la cartella di WebKit.
-- **Mac sveglio**: mentre si trasmette `awake.rs` impedisce lo stop per inattività e il rallentamento in background (con `backgroundThrottling` per i timer della pagina). Schermo spento e blocco non fermano nulla; il coperchio chiuso sì. Fuori da macOS non fa ancora nulla.
+- **Computer sveglio**: mentre si trasmette `awake.rs` impedisce lo stop per inattività e il rallentamento in background (con `backgroundThrottling` per i timer della pagina). Schermo spento e blocco non fermano nulla; il coperchio chiuso sì. Su Windows usa `SetThreadExecutionState`, su Linux `systemd-inhibit`, che blocca anche lo stop chiesto a mano; lì il rallentamento in background non è gestito.
 - **Alla chiusura** Crust ferma la TV, solo se sta ancora riproducendo il nostro file (`stop_ours`), e aspetta al massimo 4 s.
 - **TV automatica**: Chromecast, poi AirPlay (se il formato lo permette), poi DLNA. Una scelta esplicita resta in `localStorage`. Durante la trasmissione la coda resta sullo stesso dispositivo.
 - **File che la TV non apre** (per esempio AAC 5.1): Chromecast accetta il `LOAD` e poi lo scarta come se fosse finito. `Remote.tsx` li riconosce perché la posizione non ha mai superato 0, mostra l'errore e ferma la coda.
@@ -91,6 +91,7 @@ Provati su un Sony BRAVIA: invio Chromecast, pausa, salto, ripresa e stop (dal c
 - AirPlay con l'elemento invisibile e il nostro telecomando: provato solo con eventi simulati.
 - Non provati: Windows, Linux, foto e musica su Chromecast.
 - Connessione Chromecast con `TCP_NODELAY`: provati sul BRAVIA dal codice Rust avvio, pausa, ripresa, salto e stop (0,2-0,4 s a comando, avvio circa 4 s).
+- Stop impedito su Windows e Linux: mai provato su un computer vero.
 - Scorciatoie da tastiera (spazio e frecce, in `Remote.tsx`): provate solo con una TV simulata.
 - DLNA: provati sul BRAVIA dal codice Rust con un MKV H.264/AAC avvio, pausa, salto, volume, muto, fine e passaggio da Chromecast. Pulsanti e coda solo con una TV simulata.
 - Il BRAVIA riproduce bene anche un MKV H.265 1080p via Chromecast (audio e video confermati dall'utente).

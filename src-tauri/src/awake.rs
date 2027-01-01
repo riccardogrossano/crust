@@ -43,19 +43,62 @@ mod platform {
     }
 }
 
-// shortcut: does nothing outside macOS; add the Windows and Linux calls when Crust runs there
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
 mod platform {
+    use windows_sys::Win32::System::Power::{
+        ES_CONTINUOUS, ES_SYSTEM_REQUIRED, SetThreadExecutionState,
+    };
+
+    /// Windows ties the request to the thread: `keep_awake` always runs on the main one.
     pub struct Activity;
 
     impl Activity {
         pub fn start() -> Self {
+            // SAFETY: it only takes flags.
+            unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED) };
             Self
+        }
+    }
+
+    impl Drop for Activity {
+        fn drop(&mut self) {
+            // SAFETY: it only takes flags.
+            unsafe { SetThreadExecutionState(ES_CONTINUOUS) };
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+mod platform {
+    use std::process::{Child, Command, Stdio};
+
+    // shortcut: does nothing without systemd; ask the desktop over D-Bus if someone needs it
+    pub struct Activity(Option<Child>);
+
+    impl Activity {
+        pub fn start() -> Self {
+            // `cat` ends when its input closes, so the block never outlives Crust, even after a crash.
+            let child = Command::new("systemd-inhibit")
+                .args(["--what=sleep:idle", "--who=Crust"])
+                .args(["--why=Trasmissione alla TV", "cat"])
+                .stdin(Stdio::piped())
+                .stdout(Stdio::null())
+                .spawn();
+            Self(child.ok())
+        }
+    }
+
+    impl Drop for Activity {
+        fn drop(&mut self) {
+            if let Some(child) = &mut self.0 {
+                // Also closes its input.
+                let _ = child.wait();
+            }
         }
     }
 }
 
 use platform::Activity;
 
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(all(test, any(target_os = "macos", windows)))]
 mod tests;
