@@ -5,6 +5,8 @@ use std::sync::Mutex;
 use tauri::{AppHandle, State, ipc::Channel};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+use crate::restart::restart;
+
 /// The update found by the last check.
 #[derive(Default)]
 pub struct Found(Mutex<Option<Update>>);
@@ -47,6 +49,6 @@ pub async fn install_update(
         .await
         .map_err(|e| format!("Aggiornamento non riuscito: {e}"))?;
     // On Windows the installer has already closed the app, and opens it again.
-    app.request_restart();
+    restart(&app);
     Ok(())
 }

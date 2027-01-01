@@ -4,6 +4,7 @@ mod device;
 mod dlna;
 mod ffmpeg;
 mod media;
+mod restart;
 mod update;
 
 use std::{
