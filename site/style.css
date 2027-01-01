@@ -216,6 +216,10 @@ header button:hover {
   font-size: 0.95rem;
 }
 
+.hero .note + .note {
+  margin-top: 6px;
+}
+
 /* The same picture on the TV and in the app: what Crust does. */
 .stage {
   position: relative;
