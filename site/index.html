@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Crust: your videos, on your TV</title>
+    <meta
+      name="description"
+      content="A free desktop app that sends the videos, music and photos on your computer to your TV, via Chromecast, AirPlay or DLNA."
+    />
+    <meta property="og:title" content="Crust: your videos, on your TV" />
+    <meta
+      property="og:description"
+      content="Send the videos, music and photos on your computer to your TV. Free and open source."
+    />
+    <meta
+      property="og:image"
+      content="https://riccardogrossano.github.io/crust/preview.png"
+    />
+    <meta
+      property="og:url"
+      content="https://riccardogrossano.github.io/crust/"
+    />
+    <meta name="theme-color" content="#171311" />
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="page.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"
+        ><img src="icon.svg" alt="" width="44" height="44" />Crust</a
+      >
+      <a href="https://github.com/riccardogrossano/crust">GitHub</a>
+      <button id="language" type="button" hidden>
+        <span lang="en">Italiano</span><span lang="it">English</span>
+      </button>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div>
+          <h1>
+            <span lang="en">Your videos, on your TV.</span
+            ><span lang="it">I tuoi video, sulla TV.</span>
+          </h1>
+          <p class="muted">
+            <span lang="en"
+              >Crust sends the videos, music and photos on your computer to your
+              TV, via Chromecast, AirPlay or DLNA.</span
+            ><span lang="it"
+              >Crust manda alla TV i video, la musica e le foto che hai sul
+              computer, via Chromecast, AirPlay o DLNA.</span
+            >
+          </p>
+          <div class="buttons" id="buttons">
+            <a class="button primary" href="#download"
+              ><span lang="en">Download Crust</span
+              ><span lang="it">Scarica Crust</span></a
+            >
+          </div>
+          <p class="note muted">
+            <span lang="en">Free and open source.</span
+            ><span lang="it">Gratis e open source.</span>
+            <span id="version" hidden
+              ><span lang="en">Version</span><span lang="it">Versione</span>
+              <span></span
+            ></span>
+            <a href="#first"
+              ><span lang="en">How to open it the first time</span
+              ><span lang="it">Come aprirla la prima volta</span></a
+            >
+          </p>
+        </div>
+        <div class="stage">
+          <div class="tv">
+            <img src="scene.svg" alt="" width="1600" height="900" />
+          </div>
+          <div class="window">
+            <img
+              lang="en"
+              src="app-en.png"
+              width="1280"
+              height="1320"
+              alt="The Crust window: a queue of files and, below, the remote for the video playing on the TV."
+            />
+            <img
+              lang="it"
+              src="app-it.png"
+              width="1280"
+              height="1320"
+              alt="La finestra di Crust: una coda di file e, sotto, il telecomando del video in riproduzione sulla TV."
+            />
+          </div>
+        </div>
+      </section>
+
+      <section class="features">
+        <h2>
+          <span lang="en">Sit down, press, watch.</span
+          ><span lang="it">Ti siedi, premi, guardi.</span>
+        </h2>
+        <dl>
+          <div>
+            <dt>
+              <span lang="en">A queue, not one file at a time</span
+              ><span lang="it">Una coda, non un file alla volta</span>
+            </dt>
+            <dd class="muted">
+              <span lang="en"
+                >Drop in videos, music and photos, reorder them and switch
+                between them even while you watch. Videos and music move on by
+                themselves.</span
+              ><span lang="it"
+                >Trascina video, musica e foto, riordinali e passa da uno
+                all’altro anche mentre guardi. Video e musica avanzano da
+                soli.</span
+              >
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <span lang="en">See where you jump</span
+              ><span lang="it">Vedi dove salti</span>
+            </dt>
+            <dd class="muted">
+              <span lang="en"
+                >The bar shows the frame under the pointer, so you find the
+                scene right away.</span
+              ><span lang="it"
+                >La barra mostra il fotogramma sotto il puntatore, così ritrovi
+                subito la scena.</span
+              >
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <span lang="en">Pick up where you left off</span
+              ><span lang="it">Riprendi da dove eri</span>
+            </dt>
+            <dd class="muted">
+              <span lang="en"
+                >Crust remembers the last 20 files and the point you reached in
+                each video.</span
+              ><span lang="it"
+                >Crust ricorda gli ultimi 20 file e il punto a cui eri arrivato
+                nei video.</span
+              >
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <span lang="en">Subtitles and languages</span
+              ><span lang="it">Sottotitoli e lingue</span>
+            </dt>
+            <dd class="muted">
+              <span lang="en"
+                >Use subtitles next to the file or inside the video, and change
+                the audio language while you watch.</span
+              ><span lang="it"
+                >Usa i sottotitoli accanto al file o dentro il video, e cambia
+                la lingua dell’audio durante la visione.</span
+              >
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <span lang="en">A remote on your computer</span
+              ><span lang="it">Telecomando sul computer</span>
+            </dt>
+            <dd class="muted">
+              <span lang="en"
+                >Pause with the space bar, skip with the arrows, and set volume
+                and speed.</span
+              ><span lang="it"
+                >Pausa con lo spazio, salti con le frecce, volume e
+                velocità.</span
+              >
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <span lang="en">It stays at home</span
+              ><span lang="it">Resta a casa tua</span>
+            </dt>
+            <dd class="muted">
+              <span lang="en"
+                >Files go from your computer to the TV over your own network. No
+                account. Crust only contacts GitHub, to ask whether there is a
+                new version.</span
+              ><span lang="it"
+                >I file passano dal computer alla TV sulla tua rete. Nessun
+                account. Crust contatta solo GitHub, per sapere se c’è una
+                versione nuova.</span
+              >
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="compatibility">
+        <h2>
+          <span lang="en">What works with your TV</span
+          ><span lang="it">Cosa funziona con la tua TV</span>
+        </h2>
+        <p class="muted">
+          <span lang="en"
+            >Crust picks the best connection it finds, and you can change it.
+            Videos are never re-encoded, so the TV must support their format:
+            MP4 with H.264 and AAC is the safest.</span
+          ><span lang="it"
+            >Crust sceglie da sola il collegamento migliore tra quelli che
+            trova, e puoi cambiarlo. Il video non viene mai ricodificato, quindi
+            la TV deve supportarne il formato: MP4 con H.264 e AAC è il più
+            sicuro.</span
+          >
+        </p>
+        <div
+          class="table"
+          tabindex="0"
+          role="region"
+          aria-labelledby="compatibility-caption"
+        >
+          <table>
+            <caption id="compatibility-caption" class="hidden">
+              <span lang="en"
+                >Features available with Chromecast, AirPlay and DLNA</span
+              ><span lang="it"
+                >Funzioni disponibili con Chromecast, AirPlay e DLNA</span
+              >
+            </caption>
+            <thead>
+              <tr>
+                <td></td>
+                <th scope="col">Chromecast</th>
+                <th scope="col">AirPlay</th>
+                <th scope="col">DLNA</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">
+                  <span lang="en">System</span><span lang="it">Sistema</span>
+                </th>
+                <td><span lang="en">any</span><span lang="it">tutti</span></td>
+                <td>
+                  <span lang="en">macOS only</span
+                  ><span lang="it">solo macOS</span>
+                </td>
+                <td><span lang="en">any</span><span lang="it">tutti</span></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <span lang="en">Videos</span><span lang="it">Video</span>
+                </th>
+                <td><span lang="en">yes</span><span lang="it">sì</span></td>
+                <td>
+                  <span lang="en">yes, except MKV and WebM</span
+                  ><span lang="it">sì, tranne MKV e WebM</span>
+                </td>
+                <td><span lang="en">yes</span><span lang="it">sì</span></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <span lang="en">Music</span><span lang="it">Musica</span>
+                </th>
+                <td><span lang="en">yes</span><span lang="it">sì</span></td>
+                <td>
+                  <span lang="en">yes, except OGG</span
+                  ><span lang="it">sì, tranne OGG</span>
+                </td>
+                <td><span lang="en">yes</span><span lang="it">sì</span></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <span lang="en">Photos</span><span lang="it">Foto</span>
+                </th>
+                <td><span lang="en">yes</span><span lang="it">sì</span></td>
+                <td>no</td>
+                <td>
+                  <span lang="en">depends on the TV</span
+                  ><span lang="it">dipende dalla TV</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <span lang="en">Audio language</span
+                  ><span lang="it">Lingua dell’audio</span>
+                </th>
+                <td><span lang="en">yes</span><span lang="it">sì</span></td>
+                <td>no</td>
+                <td><span lang="en">yes</span><span lang="it">sì</span></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <span lang="en">Subtitles</span
+                  ><span lang="it">Sottotitoli</span>
+                </th>
+                <td><span lang="en">yes</span><span lang="it">sì</span></td>
+                <td>no</td>
+                <td>
+                  <span lang="en"
+                    >those in the video, if the TV supports them</span
+                  ><span lang="it">quelli nel video, se la TV li gestisce</span>
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <span lang="en">Speed</span><span lang="it">Velocità</span>
+                </th>
+                <td><span lang="en">yes</span><span lang="it">sì</span></td>
+                <td>no</td>
+                <td>no</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="download" id="download">
+        <h2>
+          <span lang="en">Download Crust</span
+          ><span lang="it">Scarica Crust</span>
+        </h2>
+        <div class="files">
+          <div>
+            <h3>Mac</h3>
+            <ul>
+              <li>
+                <a
+                  data-file="aarch64.dmg"
+                  href="https://github.com/riccardogrossano/crust/releases/latest"
+                  ><span lang="en">Apple chip (M1 or later)</span
+                  ><span lang="it">Chip Apple (M1 o successivi)</span></a
+                >
+              </li>
+              <li>
+                <a
+                  data-file="x64.dmg"
+                  href="https://github.com/riccardogrossano/crust/releases/latest"
+                  ><span lang="en">Intel chip</span
+                  ><span lang="it">Chip Intel</span></a
+                >
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h3>Windows</h3>
+            <ul>
+              <li>
+                <a
+                  data-file="x64-setup.exe"
+                  href="https://github.com/riccardogrossano/crust/releases/latest"
+                  >Installer (.exe)</a
+                >
+              </li>
+              <li>
+                <a
+                  data-file=".msi"
+                  href="https://github.com/riccardogrossano/crust/releases/latest"
+                  ><span lang="en">.msi package</span
+                  ><span lang="it">Pacchetto .msi</span></a
+                >
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h3>Linux</h3>
+            <ul>
+              <li>
+                <a
+                  data-file=".deb"
+                  href="https://github.com/riccardogrossano/crust/releases/latest"
+                  >Debian, Ubuntu (.deb)</a
+                >
+              </li>
+              <li>
+                <a
+                  data-file=".rpm"
+                  href="https://github.com/riccardogrossano/crust/releases/latest"
+                  >Fedora, openSUSE (.rpm)</a
+                >
+              </li>
+              <li>
+                <a
+                  data-file=".AppImage"
+                  href="https://github.com/riccardogrossano/crust/releases/latest"
+                  ><span lang="en">Other systems (.AppImage)</span
+                  ><span lang="it">Altri sistemi (.AppImage)</span></a
+                >
+              </li>
+            </ul>
+          </div>
+        </div>
+        <p class="muted">
+          <span lang="en"
+            >So far Crust has been used with a TV only on a Mac with an Apple
+            chip. If you try it on Windows, Linux or an Intel Mac,
+            <a href="https://github.com/riccardogrossano/crust/issues"
+              >tell us how it went</a
+            >.</span
+          ><span lang="it"
+            >Finora Crust è stata provata con una TV solo su Mac con chip Apple.
+            Se la usi su Windows, Linux o un Mac Intel,
+            <a href="https://github.com/riccardogrossano/crust/issues"
+              >raccontaci com’è andata</a
+            >.</span
+          >
+        </p>
+
+        <div class="first" id="first">
+          <div>
+            <h3>
+              <span lang="en">The first time</span
+              ><span lang="it">La prima volta</span>
+            </h3>
+            <p class="muted">
+              <span lang="en"
+                >Crust is not signed with a paid certificate, so your system
+                shows a warning. It happens only once.</span
+              ><span lang="it"
+                >Crust non è firmata con un certificato a pagamento, quindi il
+                sistema mostra un avviso. Succede una volta sola.</span
+              >
+            </p>
+          </div>
+          <div>
+            <h4>
+              <span lang="en">On a Mac</span><span lang="it">Su Mac</span>
+            </h4>
+            <ol>
+              <li>
+                <span lang="en"
+                  >Open Crust and, at the warning, press <b>Done</b>.</span
+                ><span lang="it"
+                  >Apri Crust e, all’avviso, premi <b>Fine</b>.</span
+                >
+              </li>
+              <li>
+                <span lang="en"
+                  >Go to <b>System Settings → Privacy &amp; Security</b> and
+                  scroll down.</span
+                ><span lang="it"
+                  >Vai in <b>Impostazioni di Sistema → Privacy e sicurezza</b> e
+                  scorri in basso.</span
+                >
+              </li>
+              <li>
+                <span lang="en">Next to Crust, press <b>Open Anyway</b>.</span
+                ><span lang="it"
+                  >Accanto a Crust premi <b>Apri comunque</b>.</span
+                >
+              </li>
+              <li>
+                <span lang="en"
+                  >Allow access to the local network: Crust needs it to find the
+                  TV.</span
+                ><span lang="it"
+                  >Consenti l’accesso alla rete locale: serve per trovare la
+                  TV.</span
+                >
+              </li>
+            </ol>
+            <h4>
+              <span lang="en">On Windows</span><span lang="it">Su Windows</span>
+            </h4>
+            <ol>
+              <li>
+                <span lang="en">At the warning, press <b>More info</b>.</span
+                ><span lang="it"
+                  >All’avviso premi <b>Ulteriori informazioni</b>.</span
+                >
+              </li>
+              <li>
+                <span lang="en">Then press <b>Run anyway</b>.</span
+                ><span lang="it">Poi premi <b>Esegui comunque</b>.</span>
+              </li>
+            </ol>
+            <h4>
+              <span lang="en">To get every feature</span
+              ><span lang="it">Per avere tutte le funzioni</span>
+            </h4>
+            <p class="muted">
+              <span lang="en"
+                >Also install
+                <a href="https://ffmpeg.org/download.html">FFmpeg</a>: it is
+                needed for the frames on the bar, subtitles inside videos and
+                the audio language. Everything else works without it.</span
+              ><span lang="it"
+                >Installa anche
+                <a href="https://ffmpeg.org/download.html">FFmpeg</a>: serve per
+                i fotogrammi sulla barra, i sottotitoli dentro i video e la
+                lingua dell’audio. Senza, il resto funziona lo stesso.</span
+              >
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>© 2026-2027 Riccardo Grossano</p>
+      <a href="https://github.com/riccardogrossano/crust"
+        ><span lang="en">Source code</span><span lang="it">Codice</span></a
+      >
+      <a href="https://github.com/riccardogrossano/crust/issues"
+        ><span lang="en">Report a problem</span
+        ><span lang="it">Segnala un problema</span></a
+      >
+      <a href="https://github.com/riccardogrossano/crust/blob/main/LICENSE"
+        ><span lang="en">GPL 3.0 license</span
+        ><span lang="it">Licenza GPL 3.0</span></a
+      >
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,488 @@
+/* Same palette as src/App.css. */
+:root {
+  --bg: #171311;
+  --surface: #221c19;
+  --raised: #322a26;
+  --raised-hover: #40362f;
+  --line: #4a3f38;
+  --text: #f6f0ec;
+  --muted: #c3b6ad;
+  --accent: #f27a45;
+  --accent-hover: #ff9262;
+  --on-accent: #210e05;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  color-scheme: dark;
+  color: var(--text);
+  background: var(--bg);
+  font:
+    17px/1.6 system-ui,
+    sans-serif;
+  overflow-x: clip;
+  scrollbar-color: var(--line) var(--bg);
+}
+
+@font-face {
+  font-family: Gabarito;
+  src: url(gabarito.woff2) format('woff2');
+  font-weight: 800;
+  font-display: swap;
+}
+
+/* Both languages are in the page: index.html picks one. */
+:root:lang(en) body [lang='it'],
+:root:lang(it) body [lang='en'] {
+  display: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ol {
+  margin: 0;
+}
+
+header,
+main > section,
+footer {
+  width: min(1120px, 100% - 48px);
+  margin-inline: auto;
+}
+
+h1,
+h2,
+.brand {
+  font-family: Gabarito, system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: clamp(3.25rem, 7.2vw, 5.75rem);
+}
+
+h2 {
+  font-size: clamp(2.1rem, 4vw, 3.1rem);
+}
+
+h3,
+dt {
+  font-size: 1.15rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+p,
+dd,
+li {
+  max-width: 62ch;
+  text-wrap: pretty;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+a:hover {
+  color: var(--accent-hover);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* Only for screen readers. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Top */
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding-block: 20px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-right: auto;
+  font-size: 1.6rem;
+  text-decoration: none;
+}
+
+.brand img {
+  width: 44px;
+  height: 44px;
+}
+
+header button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+header button:hover {
+  background: var(--raised-hover);
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 56px;
+  align-items: center;
+  padding-block: 48px 128px;
+}
+
+.hero p {
+  margin-top: 24px;
+  font-size: 1.25rem;
+  line-height: 1.5;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 36px;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 12px 24px;
+  border-radius: 14px;
+  background: var(--raised);
+  font-weight: 650;
+  text-decoration: none;
+  transition: background 200ms var(--ease);
+}
+
+.button:hover {
+  background: var(--raised-hover);
+  color: inherit;
+}
+
+.button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button.primary:hover {
+  background: var(--accent-hover);
+}
+
+.hero .note {
+  margin-top: 16px;
+  font-size: 0.95rem;
+}
+
+/* The same picture on the TV and in the app: what Crust does. */
+.stage {
+  position: relative;
+  padding-bottom: 27%;
+}
+
+.tv {
+  position: relative;
+  width: 116%;
+  aspect-ratio: 16 / 9;
+  border: 10px solid #050404;
+  border-radius: 14px;
+  background: #050404;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 50px 90px -30px rgb(242 122 69 / 35%);
+}
+
+.tv img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 5px;
+  object-fit: cover;
+}
+
+.window {
+  position: absolute;
+  bottom: 0;
+  left: -6%;
+  width: 52%;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 30px 60px -12px #000;
+}
+
+/* The title bar of the app, which a picture of the page does not have. */
+.window::before {
+  content: '';
+  display: block;
+  height: 22px;
+  background:
+    radial-gradient(circle at 14px 12px, var(--line) 4.5px, #0000 5px),
+    radial-gradient(circle at 29px 12px, var(--line) 4.5px, #0000 5px),
+    radial-gradient(circle at 44px 12px, var(--line) 4.5px, #0000 5px);
+}
+
+.window img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    scroll-behavior: smooth;
+  }
+
+  .tv img {
+    animation: power-on 900ms 250ms var(--ease) backwards;
+  }
+}
+
+/* As an old TV: a line of light that opens. */
+@keyframes power-on {
+  from {
+    clip-path: inset(49.6% 0 49.6% 0);
+    filter: brightness(4) saturate(0);
+  }
+  45% {
+    clip-path: inset(49.2% 0 49.2% 0);
+    filter: brightness(3) saturate(0.2);
+  }
+}
+
+/* What it does */
+
+.features {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 32px 56px;
+  padding-block: 0 128px;
+}
+
+.features h2 {
+  position: sticky;
+  top: 32px;
+  align-self: start;
+}
+
+.features dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 4fr);
+  gap: 4px 32px;
+  padding-block: 22px;
+  border-top: 1px solid var(--line);
+}
+
+.features dl > div:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+/* Full width, on its own ground. */
+main > .compatibility {
+  width: 100%;
+  padding: 96px max(24px, (100% - 1120px) / 2);
+  background: var(--surface);
+}
+
+.compatibility p {
+  margin-top: 20px;
+}
+
+.table {
+  margin-top: 40px;
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 14px 24px 14px 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+thead th {
+  font-size: 1.15rem;
+}
+
+tbody th {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Download */
+
+.download {
+  padding-block: 112px 128px;
+  scroll-margin-top: 0;
+}
+
+.files {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px 48px;
+  margin-top: 48px;
+}
+
+.download > p {
+  margin-top: 32px;
+}
+
+.files ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.files a {
+  display: inline-block;
+  padding-block: 8px;
+}
+
+.first {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 32px 56px;
+  margin-top: 88px;
+  padding-top: 48px;
+  border-top: 1px solid var(--line);
+}
+
+.first h3 + p,
+.first h4 + p {
+  margin-top: 12px;
+}
+
+.first ol {
+  margin-top: 12px;
+  padding-left: 1.4em;
+}
+
+.first li {
+  padding-block: 4px;
+  padding-left: 6px;
+}
+
+.first li::marker {
+  color: var(--accent);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.first h4 {
+  margin: 28px 0 0;
+  font-size: 1.05rem;
+}
+
+.first h4:first-child {
+  margin-top: 0;
+}
+
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  padding-block: 32px 48px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+footer p {
+  margin-right: auto;
+}
+
+@media (max-width: 860px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 24px 96px;
+  }
+
+  .tv {
+    width: 100%;
+  }
+
+  .stage {
+    padding-bottom: 30%;
+  }
+
+  .window {
+    left: 5%;
+    width: 56%;
+  }
+
+  .features,
+  .first {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .features h2 {
+    position: static;
+  }
+
+  .files {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+}
+
+@media (max-width: 560px) {
+  .features dl > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .button {
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+}

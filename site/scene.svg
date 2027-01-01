@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2340"/><stop offset=".45" stop-color="#a5485a"/><stop offset=".72" stop-color="#f27a45"/><stop offset="1" stop-color="#ffdca0"/></linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2955f"/><stop offset=".35" stop-color="#8c3f50"/><stop offset="1" stop-color="#241b33"/></linearGradient>
+    <radialGradient id="glow"><stop offset="0" stop-color="#fff0c8" stop-opacity=".9"/><stop offset="1" stop-color="#ffb070" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#sky)"/>
+  <circle cx="900" cy="400" r="330" fill="url(#glow)"/><circle cx="900" cy="400" r="84" fill="#fff0c8"/>
+  <path d="M0 470 190 372 330 430 520 300 700 446 860 398 1010 480 1180 424 1370 340 1600 456V600H0Z" fill="#7d3b55"/>
+  <path d="M0 540 240 440 430 520 640 430 820 548 1010 560 1290 500 1460 436 1600 500V620H0Z" fill="#562c48"/>
+  <rect y="580" width="1600" height="320" fill="url(#sea)"/>
+  <g fill="#ffe2b0" transform="translate(-140)"><rect x="962" y="596" width="156" height="7" rx="3.5"/><rect x="984" y="622" width="120" height="7" rx="3.5" opacity=".85"/><rect x="948" y="654" width="170" height="8" rx="4" opacity=".65"/><rect x="996" y="692" width="104" height="8" rx="4" opacity=".5"/><rect x="964" y="738" width="150" height="9" rx="4.5" opacity=".3"/></g>
+  <g transform="matrix(-1 0 0 1 1660 0)">
+  <path d="M0 640Q210 590 420 668T760 812Q620 900 560 900H0Z" fill="#1d1526"/>
+  <g fill="#1d1526"><path d="M470 690h170l-26 38H500Z"/><path d="M546 690V548l78 122H556v20Z"/><path d="M538 684V574l-58 98h58Z"/></g>
+  </g>
+</svg>

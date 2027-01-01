@@ -27,6 +27,7 @@ Gli aggiornamenti sono firmati con una chiave nostra: la parte pubblica è in `t
 ## Struttura
 
 - `scripts/licenses.mjs`: raccoglie le licenze delle librerie in `licenses.txt`, incluso nell'app a ogni `tauri build`. Si ferma se per una libreria non trova il testo
+- `site/`: pagina di presentazione (HTML, CSS e poco JavaScript, in italiano e inglese), pubblicata da `pages.yml` su GitHub Pages. I link ai file seguono da soli l'ultima release
 - `src-tauri/src/lib.rs`: comandi Tauri, stato condiviso, timeout di 20 s sulle chiamate Cast (bloccanti)
 - `src-tauri/src/media.rs`: server HTTP da cui la TV scarica il file. Espone alla LAN solo l'ultimo file scelto e i suoi sottotitoli, dietro un token casuale: non allargare questa superficie
 - `src-tauri/src/update.rs`: aggiornamento dell'app; `src/update.ts` ne tiene lo stato, `src/UpdateNotice.tsx` è l'avviso in alto, `src/Settings.tsx` la finestra delle impostazioni (lingua e aggiornamenti), aperta dal pulsante in alto o dal menu
