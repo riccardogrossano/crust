@@ -8,6 +8,28 @@ App desktop per trasmettere alla TV i video, la musica e le foto che hai sul com
 
 Sviluppata e provata su macOS. Il codice è pensato anche per Windows e Linux, dove però non è ancora stata provata.
 
+## Download
+
+Scarica l'ultima versione dalla [pagina delle release](https://github.com/riccardogrossano/crust/releases/latest):
+
+| Sistema | File |
+|---|---|
+| Mac con chip Apple (M1 o successivi) | `aarch64.dmg` |
+| Mac con chip Intel | `x64.dmg` |
+| Windows | `x64-setup.exe` |
+| Debian, Ubuntu | `.deb` |
+| Fedora, openSUSE | `.rpm` |
+| Altri sistemi Linux | `.AppImage` |
+
+L'app non è firmata con un certificato a pagamento, quindi alla prima apertura il sistema mostra un avviso:
+
+- **macOS:** prova ad aprire Crust una volta, poi vai in *Impostazioni di Sistema → Privacy e sicurezza* e scegli *Apri comunque*.
+- **Windows:** scegli *Ulteriori informazioni → Esegui comunque*.
+
+Computer e TV devono essere sulla stessa rete. Alla prima apertura macOS può chiedere l'accesso alla rete locale e le connessioni in entrata: vanno consentiti entrambi, altrimenti la TV non compare o non riceve il file.
+
+La TV scarica il file dal computer, quindi Crust deve restare aperta. Quando la chiudi, si ferma anche la riproduzione.
+
 ## Funzioni
 
 - **Coda:** aggiungi file dal pulsante o trascinandoli, riordinali e passa da uno all'altro anche durante la trasmissione. Video e musica avanzano da soli, le foto a mano.
@@ -44,7 +66,7 @@ Serve per i fotogrammi, i sottotitoli incorporati, la lingua dell'audio e la vel
 
 Per cambiare lingua o velocità Crust può creare una copia temporanea, grande circa quanto il video. La cancella quando apri un altro file o chiudi l'app.
 
-## Avvio
+## Compilare dal codice
 
 Servono Node.js, Rust 1.94 o successivo e i [requisiti di Tauri](https://tauri.app/start/prerequisites/).
 
@@ -53,10 +75,6 @@ npm install
 npm run tauri dev     # sviluppo
 npm run tauri build   # app installabile
 ```
-
-Computer e TV devono essere sulla stessa rete. Alla prima apertura macOS può chiedere l'accesso alla rete locale e le connessioni in entrata: vanno consentiti entrambi, altrimenti la TV non compare o non riceve il file.
-
-La TV scarica il file dal computer, quindi Crust deve restare aperta. Quando la chiudi, si ferma anche la riproduzione.
 
 ## Test
 

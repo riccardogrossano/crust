@@ -8,6 +8,28 @@ A desktop app that sends the videos, music and photos on your computer to your T
 
 Developed and tested on macOS. The code is meant to support Windows and Linux too, but it has not been tried there yet. The interface is in Italian only.
 
+## Download
+
+Get the latest version from the [releases page](https://github.com/riccardogrossano/crust/releases/latest):
+
+| System | File |
+|---|---|
+| Mac with an Apple chip (M1 or later) | `aarch64.dmg` |
+| Mac with an Intel chip | `x64.dmg` |
+| Windows | `x64-setup.exe` |
+| Debian, Ubuntu | `.deb` |
+| Fedora, openSUSE | `.rpm` |
+| Other Linux systems | `.AppImage` |
+
+The interface is in Italian only. The app is not signed with a paid certificate, so your system shows a warning the first time:
+
+- **macOS:** try to open Crust once, then go to *System Settings → Privacy & Security* and choose *Open Anyway*.
+- **Windows:** choose *More info → Run anyway*.
+
+The computer and the TV must be on the same network. The first time you open Crust, macOS may ask for access to the local network and for incoming connections: allow both, otherwise the TV does not show up or cannot receive the file.
+
+The TV downloads the file from your computer, so Crust must stay open. Closing it also stops playback.
+
 ## Features
 
 - **Queue:** add files with the button or by dropping them, reorder them and switch between them, even while casting. Videos and music move on by themselves, photos by hand.
@@ -44,7 +66,7 @@ Crust needs it for the frames, embedded subtitles, the audio language, and the s
 
 To change language or speed, Crust may create a temporary copy, about as big as the video. It deletes the copy when you open another file or close the app.
 
-## Getting started
+## Building from source
 
 You need Node.js, Rust 1.94 or later and the [Tauri prerequisites](https://tauri.app/start/prerequisites/).
 
@@ -53,10 +75,6 @@ npm install
 npm run tauri dev     # development
 npm run tauri build   # installable app
 ```
-
-The computer and the TV must be on the same network. The first time you open Crust, macOS may ask for access to the local network and for incoming connections: allow both, otherwise the TV does not show up or cannot receive the file.
-
-The TV downloads the file from your computer, so Crust must stay open. Closing it also stops playback.
 
 ## Tests
 
