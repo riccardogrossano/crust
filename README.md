@@ -16,6 +16,7 @@ Developed and tested on macOS. The code is meant to support Windows and Linux to
 - **Subtitles:** `.srt` and `.vtt` files next to the video (`film.srt`, `film.en.srt`), picked by hand or embedded in the video.
 - **Audio language and speed:** change them while watching; playback resumes from the same point.
 - **Locked screen:** on macOS the computer does not go to sleep while casting. Closing the lid still interrupts playback.
+- **Keyboard:** while casting, space to pause and the left and right arrows to skip 10 seconds.
 
 ## What works with what
 

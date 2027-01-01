@@ -91,6 +91,7 @@ Provati su un Sony BRAVIA: invio Chromecast, pausa, salto, ripresa e stop (dal c
 - AirPlay con l'elemento invisibile e il nostro telecomando: provato solo con eventi simulati.
 - Non provati: Windows, Linux, foto e musica su Chromecast.
 - Connessione Chromecast con `TCP_NODELAY`: provati sul BRAVIA dal codice Rust avvio, pausa, ripresa, salto e stop (0,2-0,4 s a comando, avvio circa 4 s).
+- Scorciatoie da tastiera (spazio e frecce, in `Remote.tsx`): provate solo con una TV simulata.
 - DLNA: provati sul BRAVIA dal codice Rust con un MKV H.264/AAC avvio, pausa, salto, volume, muto, fine e passaggio da Chromecast. Pulsanti e coda solo con una TV simulata.
 - Il BRAVIA riproduce bene anche un MKV H.265 1080p via Chromecast (audio e video confermati dall'utente).
 - Icona: il sorgente è `src-tauri/icons/icon.svg`; `npx tauri icon src-tauri/icons/icon.svg` rigenera i formati (crea anche `android/`, `ios/` e `64x64.png`, che non servono).

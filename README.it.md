@@ -16,6 +16,7 @@ Sviluppata e provata su macOS. Il codice è pensato anche per Windows e Linux, d
 - **Sottotitoli:** file `.srt` e `.vtt` accanto al video (`film.srt`, `film.it.srt`), scelti a mano o incorporati nel video.
 - **Lingua dell'audio e velocità:** si cambiano durante la visione, che riprende dallo stesso punto.
 - **Schermo bloccato:** su macOS il computer non va in stop mentre trasmette. Chiudere il coperchio interrompe comunque la trasmissione.
+- **Tastiera:** durante la trasmissione, spazio per la pausa e frecce sinistra e destra per saltare di 10 secondi.
 
 ## Cosa funziona con cosa
 

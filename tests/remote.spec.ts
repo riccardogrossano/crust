@@ -38,6 +38,36 @@ test('pauses, mutes and skips', async ({ app }) => {
   ]);
 });
 
+test('pauses and skips from the keyboard', async ({ app, page }) => {
+  await app.cast();
+  await app.calls();
+  // Not on a control, which would use the keys itself.
+  await page.locator('.player .name').click();
+  await page.keyboard.press('ArrowRight');
+  await expect(app.button('Pausa')).toBeEnabled();
+  await page.keyboard.press('ArrowLeft');
+  await expect(app.button('Pausa')).toBeEnabled();
+  await page.keyboard.press('Space');
+  await expect(app.button('Riproduci')).toBeEnabled();
+  await page.keyboard.press('Meta+ArrowRight');
+  await page.getByRole('slider', { name: 'Volume' }).focus();
+  await page.keyboard.press('Space');
+  await expect(app.button('Pausa')).toBeEnabled();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByText('31%')).toBeVisible();
+  await app.button('Muto').focus();
+  await page.keyboard.press('Space');
+  await expect(app.button('Riattiva audio')).toBeEnabled();
+  expect(await app.calls()).toEqual([
+    'cast_control chromecast {"seek":75}',
+    'cast_control chromecast {"seek":65}',
+    'cast_control chromecast "pause"',
+    'cast_control chromecast "play"',
+    'cast_control chromecast {"volume":0.31}',
+    'cast_control chromecast {"mute":true}',
+  ]);
+});
+
 test('survives two network errors, not three', async ({ app, page }) => {
   await app.cast();
   await app.set({ failures: 2 });

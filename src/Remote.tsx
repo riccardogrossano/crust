@@ -129,6 +129,27 @@ export function Remote({
     void send({ seek: Math.min(target, playback.duration ?? target) });
   };
 
+  // No list of dependencies: the keys must act on what is on screen now.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+        return;
+      const isArrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+      if (!isArrow && event.key !== ' ') return;
+      // The focused control keeps the keys it already uses.
+      const users = isArrow ? 'input, select' : 'button, select';
+      if (event.target instanceof Element && event.target.matches(users))
+        return;
+      event.preventDefault();
+      if (busy || !playback || isImage) return;
+      if (isArrow)
+        skip(event.key === 'ArrowLeft' ? -SKIP_SECONDS : SKIP_SECONDS);
+      else if (!event.repeat) void send(playback.paused ? 'play' : 'pause');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const playLabel = playback?.paused ? 'Riproduci' : 'Pausa';
   const muteLabel = playback?.muted ? 'Riattiva audio' : 'Muto';
 
@@ -172,7 +193,7 @@ export function Remote({
           <button
             className="round"
             aria-label="Indietro di 10 secondi"
-            title="Indietro di 10 secondi"
+            title="Indietro di 10 secondi (←)"
             disabled={busy || !playback}
             onClick={() => skip(-SKIP_SECONDS)}
           >
@@ -183,7 +204,7 @@ export function Remote({
           <button
             className="round primary"
             aria-label={playLabel}
-            title={playLabel}
+            title={`${playLabel} (spazio)`}
             disabled={busy || !playback}
             onClick={() => void send(playback?.paused ? 'play' : 'pause')}
           >
@@ -194,7 +215,7 @@ export function Remote({
           <button
             className="round"
             aria-label="Avanti di 10 secondi"
-            title="Avanti di 10 secondi"
+            title="Avanti di 10 secondi (→)"
             disabled={busy || !playback}
             onClick={() => skip(SKIP_SECONDS)}
           >
