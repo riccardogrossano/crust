@@ -102,7 +102,7 @@ Provati su un Sony BRAVIA: invio Chromecast, pausa, salto, ripresa e stop (dal c
 - Non provati: Windows, Linux, foto e musica su Chromecast.
 - Connessione Chromecast con `TCP_NODELAY`: provati sul BRAVIA dal codice Rust avvio, pausa, ripresa, salto e stop (0,2-0,4 s a comando, avvio circa 4 s).
 - Stop impedito su Windows e Linux: mai provato su un computer vero.
-- Aggiornamento provato su un Mac Apple con due versioni di prova e un server locale: installa, riavvia, rifiuta un file manomesso. Mai provato da una release vera, né su Windows e Linux.
+- Aggiornamento provato su un Mac Apple con due versioni di prova e un server locale: installa, riavvia, rifiuta un file manomesso. Dalla 0.2.0 alla 0.2.1 provato dall'utente con la release vera, sullo stesso Mac. Mai provato su Windows, Linux e Mac Intel.
 - Menu nativo: le voci che agiscono sulla pagina provate con eventi simulati; aspetto su Windows e Linux mai visto.
 - Scorciatoie da tastiera (spazio e frecce, in `Remote.tsx`): provate solo con una TV simulata.
 - DLNA: provati sul BRAVIA dal codice Rust con un MKV H.264/AAC avvio, pausa, salto, volume, muto, fine e passaggio da Chromecast. Pulsanti e coda solo con una TV simulata.
