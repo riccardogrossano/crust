@@ -94,6 +94,7 @@ Gli aggiornamenti sono firmati con una chiave nostra: la parte pubblica è in `t
 
 Provati su un Sony BRAVIA: invio Chromecast, pausa, salto, ripresa e stop (dal codice Rust, non dai pulsanti); AirPlay dall'app.
 
+- App 0.2.0 provata dall'utente sul BRAVIA dall'interfaccia: esito positivo, senza dettagli sulle singole funzioni. Le voci qui sotto che dicono "solo con una TV simulata" sono precedenti.
 - Provati sul BRAVIA dal codice Rust: volume, muto e fine riproduzione (che fa avanzare la coda). Pulsanti, coda e trascinamento provati solo con una TV simulata.
 - Sottotitoli e velocità: provati sul BRAVIA dal codice Rust (la TV scarica i file e accetta i comandi; resa a schermo non verificata). I pulsanti e i salti di 10 secondi solo con una TV simulata.
 - Provati sul BRAVIA dal codice Rust, con H.265 a 10 bit: copia stereo in un'altra lingua, ripresa dal punto, velocità sulla copia, sottotitoli incorporati (scaricati, resa a schermo non verificata), `stop_ours`. Dall'interfaccia solo con una TV simulata.
