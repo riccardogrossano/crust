@@ -1,0 +1,2 @@
+# GitHub shows the main language of the app, not of its tests.
+tests/** linguist-detectable=false
