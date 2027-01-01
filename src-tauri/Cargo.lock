@@ -477,6 +477,7 @@ dependencies = [
  "objc2",
  "objc2-foundation",
  "rust_cast",
+ "rustls",
  "serde",
  "serde_json",
  "tauri",

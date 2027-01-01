@@ -1,16 +1,24 @@
 use std::{
-    net::IpAddr,
+    fmt::Display,
+    net::{IpAddr, TcpStream},
+    rc::Rc,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
 use mdns_sd::{ServiceDaemon, ServiceEvent};
 use rust_cast::{
-    CastDevice, ChannelMessage,
+    NoCertificateVerification,
     channels::{
-        media::{IdleReason, MediaResponse, PlayerState, Status, StatusEntry, StreamType},
-        receiver::{Application, CastDeviceApp, Volume},
+        connection::ConnectionChannel,
+        media::{
+            IdleReason, MediaChannel, MediaResponse, PlayerState, Status, StatusEntry, StreamType,
+        },
+        receiver::{Application, CastDeviceApp, ReceiverChannel, Volume},
     },
+    message_manager::MessageManager,
 };
+use rustls::{ClientConfig, ClientConnection, StreamOwned, crypto::aws_lc_rs::default_provider};
 use serde_json::{Value, json};
 
 use crate::{
@@ -18,7 +26,18 @@ use crate::{
     media::SharedFile,
 };
 
+const SENDER: &str = "sender-0";
 const RECEIVER: &str = "receiver-0";
+
+type Stream = StreamOwned<ClientConnection, TcpStream>;
+
+/// Like `rust_cast::CastDevice`, which does not let us set up the connection.
+struct CastDevice {
+    messages: Rc<MessageManager<Stream>>,
+    connection: ConnectionChannel<'static, Stream>,
+    media: MediaChannel<'static, Stream>,
+    receiver: ReceiverChannel<'static, Stream>,
+}
 
 /// Keeps `devices` up to date for as long as the app runs.
 pub fn discover(devices: Devices) -> mdns_sd::Result<()> {
@@ -67,15 +86,31 @@ fn update(devices: &Devices, event: ServiceEvent) {
 }
 
 // shortcut: a new connection per command, so no heartbeat is needed; keep one open if polling proves heavy
-fn connect(ip: IpAddr, port: u16) -> Result<CastDevice<'static>, String> {
+fn connect(ip: IpAddr, port: u16) -> Result<CastDevice, String> {
+    let tcp = TcpStream::connect((ip, port)).map_err(text)?;
+    // rust_cast sends each message in two small writes. Without this the second one waits for the
+    // TV to acknowledge the first: about 100 ms per request instead of 20 on a Sony BRAVIA.
+    tcp.set_nodelay(true).map_err(text)?;
     // Cast devices use self-signed certificates, so there is no host name to verify.
-    let device =
-        CastDevice::connect_without_host_verification(ip.to_string(), port).map_err(text)?;
+    let config = ClientConfig::builder_with_provider(Arc::new(default_provider()))
+        .with_safe_default_protocol_versions()
+        .map_err(text)?
+        .dangerous()
+        .with_custom_certificate_verifier(Arc::new(NoCertificateVerification))
+        .with_no_client_auth();
+    let tls = ClientConnection::new(Arc::new(config), ip.into()).map_err(text)?;
+    let messages = Rc::new(MessageManager::new(StreamOwned::new(tls, tcp)));
+    let device = CastDevice {
+        connection: ConnectionChannel::new(SENDER, messages.clone()),
+        media: MediaChannel::new(SENDER, messages.clone()),
+        receiver: ReceiverChannel::new(SENDER, RECEIVER, messages.clone()),
+        messages,
+    };
     device.connection.connect(RECEIVER).map_err(text)?;
     Ok(device)
 }
 
-fn text(error: rust_cast::errors::Error) -> String {
+fn text(error: impl Display) -> String {
     format!("Errore Chromecast: {error}")
 }
 
@@ -89,10 +124,11 @@ fn request(device: &CastDevice, mut message: Value) -> Result<Status, String> {
         .broadcast_message("urn:x-cast:com.google.cast.media", &message)
         .map_err(text)?;
     loop {
-        let ChannelMessage::Media(response) = device.receive().map_err(text)? else {
+        let message = device.messages.receive().map_err(text)?;
+        if !device.media.can_handle(&message) {
             continue;
-        };
-        match response {
+        }
+        match device.media.parse(&message).map_err(text)? {
             MediaResponse::Status(status) if status.request_id == ID => return Ok(status),
             MediaResponse::LoadFailed(e) if e.request_id == ID => break,
             MediaResponse::LoadCancelled(e) if e.request_id == ID => break,

@@ -48,7 +48,7 @@ Avviato a mano da GitHub, `release.yml` prova solo le build e non crea release. 
 ## Scelte da conoscere
 
 - **AirPlay** passa dal menu di sistema di WebKit (`webkitShowPlaybackTargetPicker`) sul tag `<video>`: solo macOS, niente foto. Nessun protocollo AirPlay in Rust.
-- **Chromecast** apre una connessione nuova per ogni comando, così non serve l'heartbeat.
+- **Chromecast** apre una connessione nuova per ogni comando, così non serve l'heartbeat. La connessione la crea `chromecast.rs` e non `rust_cast`, per attivare `TCP_NODELAY`: senza, sul BRAVIA ogni richiesta passa da circa 20 a 100 ms.
 - **DLNA** usa il lettore della TV: utile per i file che Chromecast non apre. Niente velocità né sottotitoli da file. Alla fine il BRAVIA passa a `STOPPED` senza dire perché: `Remote.tsx` la riconosce se l'ultima posizione era negli ultimi 3 secondi. Una volta è rimasto "in riproduzione" oltre la fine, quindi `dlna.rs` confronta anche posizione e durata. Senza l'intestazione `DLNA_FEATURES` la TV rifiuta i salti.
 - La ricerca mDNS riparte ogni 10 s apposta: `mdns-sd` da sola allunga l'attesa fino a un'ora, e un permesso di rete dato in ritardo sembrerebbe inutile.
 - `signingIdentity: "-"` in `tauri.conf.json` è necessario: senza, `Info.plist` non è legato alla firma e macOS non gestisce il permesso di rete locale.
@@ -90,7 +90,7 @@ Provati su un Sony BRAVIA: invio Chromecast, pausa, salto, ripresa e stop (dal c
 - Provati sul BRAVIA dal codice Rust, con H.265 a 10 bit: copia stereo in un'altra lingua, ripresa dal punto, velocità sulla copia, sottotitoli incorporati (scaricati, resa a schermo non verificata), `stop_ours`. Dall'interfaccia solo con una TV simulata.
 - AirPlay con l'elemento invisibile e il nostro telecomando: provato solo con eventi simulati.
 - Non provati: Windows, Linux, foto e musica su Chromecast.
-- Da indagare: qualche comando Chromecast sembra rispondere lentamente, non si sa quale.
+- Connessione Chromecast con `TCP_NODELAY`: provati sul BRAVIA dal codice Rust avvio, pausa, ripresa, salto e stop (0,2-0,4 s a comando, avvio circa 4 s).
 - DLNA: provati sul BRAVIA dal codice Rust con un MKV H.264/AAC avvio, pausa, salto, volume, muto, fine e passaggio da Chromecast. Pulsanti e coda solo con una TV simulata.
 - Il BRAVIA riproduce bene anche un MKV H.265 1080p via Chromecast (audio e video confermati dall'utente).
 - Icona: il sorgente è `src-tauri/icons/icon.svg`; `npx tauri icon src-tauri/icons/icon.svg` rigenera i formati (crea anche `android/`, `ios/` e `64x64.png`, che non servono).
