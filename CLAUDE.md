@@ -89,7 +89,7 @@ Gli aggiornamenti sono firmati con una chiave nostra: la parte pubblica è in `t
 - Il README è in due lingue: `README.md` in inglese, `README.it.md` in italiano. Ogni modifica va fatta in entrambi.
 - Le scorciatoie con un limite noto si segnano con `shortcut: <limite>, <quando cambiare>`.
 
-## Stato al 31/12/2026
+## Stato al 01/01/2027
 
 Provati su un Sony BRAVIA: invio Chromecast, pausa, salto, ripresa e stop (dal codice Rust, non dai pulsanti); AirPlay dall'app.
 

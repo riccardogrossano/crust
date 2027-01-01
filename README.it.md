@@ -99,6 +99,6 @@ Le scelte tecniche e le prove fatte su una TV vera sono in [CLAUDE.md](CLAUDE.md
 
 ## Licenza
 
-Copyright © 2026 Riccardo Grossano. Crust è software libero con licenza [GNU GPL 3.0](LICENSE) o successiva, e non ha alcuna garanzia: puoi usarlo, modificarlo e condividerlo, e chi riceve la tua versione deve poterne avere il codice con la stessa licenza.
+Copyright © 2026-2027 Riccardo Grossano. Crust è software libero con licenza [GNU GPL 3.0](LICENSE) o successiva, e non ha alcuna garanzia: puoi usarlo, modificarlo e condividerlo, e chi riceve la tua versione deve poterne avere il codice con la stessa licenza.
 
 L'app include le licenze delle librerie che usa, in `licenses.txt`.
