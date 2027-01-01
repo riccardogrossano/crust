@@ -55,7 +55,7 @@
   "position": "Position",
   "updating": "Mise à jour…",
   "checking": "Recherche de mises à jour…",
-  "checkFailed": "La vérification a échoué. Vérifiez votre connexion à Internet.",
+  "checkFailed": "La vérification a échoué. Vérifiez votre connexion ou réessayez plus tard.",
   "available": "Crust {version} est disponible.",
   "upToDate": "Vous avez déjà la dernière version.",
   "checksAtStart": "Crust recherche les mises à jour à chaque démarrage.",

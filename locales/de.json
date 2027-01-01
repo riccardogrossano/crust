@@ -55,7 +55,7 @@
   "position": "Position",
   "updating": "Wird aktualisiert…",
   "checking": "Suche nach Updates…",
-  "checkFailed": "Die Suche ist fehlgeschlagen. Prüfe die Internetverbindung.",
+  "checkFailed": "Die Suche ist fehlgeschlagen. Prüfe die Verbindung oder versuche es später noch einmal.",
   "available": "Crust {version} ist verfügbar.",
   "upToDate": "Du hast bereits die neueste Version.",
   "checksAtStart": "Crust sucht bei jedem Start nach Updates.",

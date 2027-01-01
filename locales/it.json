@@ -55,7 +55,7 @@
   "position": "Posizione",
   "updating": "Aggiornamento in corso…",
   "checking": "Cerco aggiornamenti…",
-  "checkFailed": "Controllo non riuscito. Verifica la connessione a Internet.",
+  "checkFailed": "Controllo non riuscito. Controlla la connessione o riprova più tardi.",
   "available": "È disponibile Crust {version}.",
   "upToDate": "Hai già la versione più recente.",
   "checksAtStart": "Crust cerca gli aggiornamenti a ogni avvio.",
