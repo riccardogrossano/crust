@@ -39,6 +39,7 @@ La TV scarica il file dal computer, quindi Crust deve restare aperta. Quando la 
 - **Lingua dell'audio e velocità:** si cambiano durante la visione, che riprende dallo stesso punto.
 - **Tastiera:** durante la trasmissione, spazio per la pausa e frecce sinistra e destra per saltare di 10 secondi.
 - **Schermo bloccato:** il computer non va in stop da solo mentre trasmette (su Linux serve systemd). Chiudere il coperchio interrompe comunque la trasmissione.
+- **Aggiornamenti:** all'avvio Crust chiede a GitHub se c'è una versione più recente, e la installa solo se lo scegli. Non invia altro. La 0.1.0 non ha questa funzione: va aggiornata a mano.
 
 ## Cosa funziona con cosa
 

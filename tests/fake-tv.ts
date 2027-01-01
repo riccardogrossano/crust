@@ -20,6 +20,10 @@ interface FakeTv {
   speedWorks: boolean;
   calls: string[];
   awake: boolean;
+  /** The newer version on GitHub, if any. */
+  update: string | null;
+  /** Whether installing it fails. */
+  updateFails: boolean;
   /** The seconds of the frames asked for. */
   frames: number[];
   /** False when the app is not listening yet. */
@@ -75,6 +79,8 @@ function install() {
     speedWorks: true,
     calls: [],
     awake: false,
+    update: null,
+    updateFails: false,
     frames: [],
     emit: (event, payload) => {
       const listener = callbacks.get(listeners.get(event) ?? 0);
@@ -168,6 +174,8 @@ function install() {
         return null;
       case 'missing_files':
         return a.paths.filter(path => tv.missing.includes(path));
+      case 'check_update':
+        return tv.update;
       case 'devices':
         return tv.devices;
       case 'cast_status':
@@ -192,6 +200,11 @@ function install() {
         return [...open.subtitles, 'altro.srt'];
       case 'prepare_audio':
         return prepare(a);
+      case 'install_update':
+        await new Promise(resolve => setTimeout(resolve, 300));
+        if (tv.updateFails) throw 'Aggiornamento non riuscito';
+        // The real app restarts.
+        return new Promise(() => {});
       case 'cancel_prepare':
         return stopPreparing?.();
       case 'cast_load':

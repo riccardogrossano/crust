@@ -21,7 +21,7 @@ Get the latest version from the [releases page](https://github.com/riccardogross
 | Fedora, openSUSE | `.rpm` |
 | Other Linux systems | `.AppImage` |
 
-The interface is in Italian only. The app is not signed with a paid certificate, so your system shows a warning the first time:
+The app is not signed with a paid certificate, so your system shows a warning the first time:
 
 - **macOS:** try to open Crust once, then go to *System Settings → Privacy & Security* and choose *Open Anyway*.
 - **Windows:** choose *More info → Run anyway*.
@@ -39,6 +39,7 @@ The TV downloads the file from your computer, so Crust must stay open. Closing i
 - **Audio language and speed:** change them while watching; playback resumes from the same point.
 - **Keyboard:** while casting, space to pause and the left and right arrows to skip 10 seconds.
 - **Locked screen:** the computer does not go to sleep on its own while casting (Linux needs systemd). Closing the lid still interrupts playback.
+- **Updates:** at startup Crust asks GitHub whether there is a newer version, and installs it only if you choose to. Nothing else is sent. Version 0.1.0 does not have this: update it by hand.
 
 ## What works with what
 

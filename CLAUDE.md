@@ -22,11 +22,15 @@ cd src-tauri && cargo test --lib && cargo clippy --all-targets && cargo fmt --ch
 
 Avviato a mano da GitHub, `release.yml` prova solo le build e non crea release. Le app non sono firmate con certificati a pagamento: macOS e Windows mostrano un avviso.
 
+Gli aggiornamenti sono firmati con una chiave nostra: la parte pubblica è in `tauri.conf.json`, quella privata e la password nei segreti di GitHub `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. **Non cambiarla né perderla**: le app già installate rifiuterebbero ogni nuova versione.
+
 ## Struttura
 
 - `scripts/licenses.mjs`: raccoglie le licenze delle librerie in `licenses.txt`, incluso nell'app a ogni `tauri build`. Si ferma se per una libreria non trova il testo
 - `src-tauri/src/lib.rs`: comandi Tauri, stato condiviso, timeout di 20 s sulle chiamate Cast (bloccanti)
 - `src-tauri/src/media.rs`: server HTTP da cui la TV scarica il file. Espone alla LAN solo l'ultimo file scelto e i suoi sottotitoli, dietro un token casuale: non allargare questa superficie
+- `src-tauri/src/update.rs`: aggiornamento dell'app; `src/UpdateNotice.tsx` è l'avviso in alto
+- `src-tauri/tauri.release.conf.json`: usato solo da `release.yml`, perché creare i file per gli aggiornamenti richiede la chiave privata
 - `src-tauri/src/device.rs`: tipi comuni a Chromecast e DLNA
 - `src-tauri/src/dlna.rs`: ricerca SSDP e comandi UPnP (SOAP su HTTP, con `ureq`)
 - `src-tauri/src/ffmpeg.rs`: tutto ciò che usa `ffmpeg` (facoltativo): tracce, sottotitoli incorporati, copia con audio stereo
@@ -57,6 +61,7 @@ Avviato a mano da GitHub, `release.yml` prova solo le build e non crea release. 
 - **Sottotitoli incorporati**: `ffmpeg` li estrae in una cartella temporanea appena si apre il file; quelli a immagini (PGS) sono esclusi. L'app aperta dal Finder non ha il PATH del terminale: per questo si cercano anche le cartelle di Homebrew.
 - **Lingua dell'audio e velocità**: Chromecast usa sempre la prima traccia del file. `prepare_audio` crea una copia MKV con la sola traccia scelta: identica per cambiare lingua (pochi secondi), in AAC stereo solo per cambiare velocità o se la TV non la aprirebbe (80 s per un film di 2 h 52). Poi `App.tsx` riprende dallo stesso punto. Copie e sottotitoli stanno in `crust-media` nella cartella temporanea, svuotata all'avvio e alla chiusura. Non usare lì l'identificativo dell'app: è la cartella di WebKit.
 - **Computer sveglio**: mentre si trasmette `awake.rs` impedisce lo stop per inattività e il rallentamento in background (con `backgroundThrottling` per i timer della pagina). Schermo spento e blocco non fermano nulla; il coperchio chiuso sì. Su Windows usa `SetThreadExecutionState`, su Linux `systemd-inhibit`, che blocca anche lo stop chiesto a mano; lì il rallentamento in background non è gestito.
+- **Aggiornamenti**: un solo controllo all'avvio su `latest.json` dell'ultima release pubblicata; se fallisce non si mostra nulla. Installare riavvia l'app, quindi è bloccato mentre si trasmette. Le bozze non contano finché non si pubblicano.
 - **Alla chiusura** Crust ferma la TV, solo se sta ancora riproducendo il nostro file (`stop_ours`), e aspetta al massimo 4 s.
 - **TV automatica**: Chromecast, poi AirPlay (se il formato lo permette), poi DLNA. Una scelta esplicita resta in `localStorage`. Durante la trasmissione la coda resta sullo stesso dispositivo.
 - **File che la TV non apre** (per esempio AAC 5.1): Chromecast accetta il `LOAD` e poi lo scarta come se fosse finito. `Remote.tsx` li riconosce perché la posizione non ha mai superato 0, mostra l'errore e ferma la coda.
@@ -92,6 +97,7 @@ Provati su un Sony BRAVIA: invio Chromecast, pausa, salto, ripresa e stop (dal c
 - Non provati: Windows, Linux, foto e musica su Chromecast.
 - Connessione Chromecast con `TCP_NODELAY`: provati sul BRAVIA dal codice Rust avvio, pausa, ripresa, salto e stop (0,2-0,4 s a comando, avvio circa 4 s).
 - Stop impedito su Windows e Linux: mai provato su un computer vero.
+- Aggiornamento provato su un Mac Apple con due versioni di prova e un server locale: installa, riavvia, rifiuta un file manomesso. Mai provato da una release vera, né su Windows e Linux.
 - Scorciatoie da tastiera (spazio e frecce, in `Remote.tsx`): provate solo con una TV simulata.
 - DLNA: provati sul BRAVIA dal codice Rust con un MKV H.264/AAC avvio, pausa, salto, volume, muto, fine e passaggio da Chromecast. Pulsanti e coda solo con una TV simulata.
 - Il BRAVIA riproduce bene anche un MKV H.265 1080p via Chromecast (audio e video confermati dall'utente).

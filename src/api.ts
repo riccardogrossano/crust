@@ -77,6 +77,13 @@ export const getThumbnail = (time: number) =>
   invoke<ArrayBuffer>('thumbnail', { time });
 export const keepAwake = (on: boolean) => invoke<void>('keep_awake', { on });
 export const cancelPrepare = () => invoke<void>('cancel_prepare');
+/** The newer version that can be installed, if any. */
+export const checkUpdate = () => invoke<string | null>('check_update');
+/** Restarts the app when done. */
+export const installUpdate = (onProgress: (progress: number) => void) =>
+  invoke<void>('install_update', {
+    onProgress: new Channel<number>(onProgress),
+  });
 // AirPlay lives in the page, the other devices in Rust.
 export const castLoad = (
   device: Device,

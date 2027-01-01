@@ -33,6 +33,7 @@ import { SeekBar } from './SeekBar';
 import { Screen } from './Screen';
 import { Select } from './Select';
 import { SubtitleSelect } from './SubtitleSelect';
+import { UpdateNotice } from './UpdateNotice';
 import {
   AIRPLAY,
   isAirPlayConnected,
@@ -88,6 +89,7 @@ export function App() {
   useEffect(() => {
     latest.current = { casting, subtitle };
   });
+  const [updating, setUpdating] = useState(false);
   const [dropping, setDropping] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -421,6 +423,19 @@ export function App() {
         </div>
       )}
 
+      <UpdateNotice
+        blocked={
+          casting
+            ? 'Interrompi la trasmissione per aggiornare'
+            : loading || progress !== undefined
+              ? 'Attendi che il file sia pronto'
+              : undefined
+        }
+        updating={updating}
+        onUpdating={setUpdating}
+        onError={showError}
+      />
+
       {!automaticLabel && (
         <p className="hint">
           Se la TV non compare, controlla che sia accesa e sulla stessa rete e
@@ -480,7 +495,7 @@ export function App() {
             <>
               <button
                 className="primary action"
-                disabled={loading || (!target && !useAirPlay)}
+                disabled={loading || updating || (!target && !useAirPlay)}
                 onClick={() => {
                   if (target) void cast(target);
                   else if (isAirPlayConnected()) void cast(AIRPLAY);

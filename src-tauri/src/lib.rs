@@ -4,6 +4,7 @@ mod device;
 mod dlna;
 mod ffmpeg;
 mod media;
+mod update;
 
 use std::{
     net::Ipv4Addr,
@@ -284,10 +285,12 @@ fn stop_casting(casting: &Casting) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             ffmpeg::clean();
             app.manage(Casting::default());
             app.manage(Awake::default());
+            app.manage(update::Found::default());
             app.manage(Arc::new(Preparing::default()));
             let shared = Shared::default();
             let listener =
@@ -313,7 +316,9 @@ pub fn run() {
             keep_awake,
             cast_load,
             cast_status,
-            cast_control
+            cast_control,
+            update::check_update,
+            update::install_update
         ])
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
