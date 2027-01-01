@@ -101,9 +101,9 @@ test('stops from the button', async ({ app }) => {
 
 test('keeps the computer awake until the end', async ({ app, page }) => {
   const awake = () => page.evaluate(() => window.tv.awake);
-  expect(await awake()).toBe(false);
+  await expect.poll(awake).toBe(false);
   await app.cast();
-  expect(await awake()).toBe(true);
+  await expect.poll(awake).toBe(true);
   // Also when nobody pressed stop.
   await app.setStatus(null);
   await expect.poll(awake).toBe(false);

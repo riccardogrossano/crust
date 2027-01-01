@@ -4,9 +4,9 @@ test('commands the TV from the native menu', async ({ app, page }) => {
   const enabled = () => page.evaluate(() => window.tv.playbackMenu);
   await app.menuItem('open');
   await expect(app.button('Trasmetti')).toBeEnabled();
-  expect(await enabled()).toBe(false);
+  await expect.poll(enabled).toBe(false);
   await app.cast();
-  expect(await enabled()).toBe(true);
+  await expect.poll(enabled).toBe(true);
   await app.calls();
   await app.menuItem('forward');
   // A command sent before the last one is over is ignored.
@@ -29,5 +29,5 @@ test('commands the TV from the native menu', async ({ app, page }) => {
   await expect(app.button('Interrompi')).toBeEnabled();
   await app.menuItem('stop');
   await expect(app.button('Trasmetti')).toBeVisible();
-  expect(await enabled()).toBe(false);
+  await expect.poll(enabled).toBe(false);
 });
