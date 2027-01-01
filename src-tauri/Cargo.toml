@@ -1,7 +1,7 @@
 [package]
 name = "crust"
 version = "0.1.0"
-description = "Trasmette file locali su Chromecast e AirPlay"
+description = "Sends local videos, music and photos to the TV via Chromecast, AirPlay and DLNA"
 edition = "2024"
 license = "GPL-3.0-or-later"
 
