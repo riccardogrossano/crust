@@ -39,7 +39,7 @@ The TV downloads the file from your computer, so Crust must stay open. Closing i
 - **Audio language and speed:** change them while watching; playback resumes from the same point.
 - **Keyboard:** while casting, space to pause and the left and right arrows to skip 10 seconds. The same commands, and a few more, are in the *Playback* menu.
 - **Locked screen:** the computer does not go to sleep on its own while casting (Linux needs systemd). Closing the lid still interrupts playback.
-- **Updates:** at startup Crust asks GitHub whether there is a newer version, and installs it only if you choose to. You can also check at any time from the menu, with *Help → Check for Updates*, or in the settings. Nothing else is sent. Version 0.1.0 does not have this: update it by hand.
+- **Updates:** at startup Crust asks GitHub whether there is a newer version, and installs it only if you choose to. You can also check at any time from the menu, with *Help → Check for Updates*, or in the settings. Nothing else is sent.
 
 ## What works with what
 
