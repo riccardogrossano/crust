@@ -1,4 +1,6 @@
 import {
+  useEffect,
+  useRef,
   useState,
   type CSSProperties,
   type PointerEvent,
@@ -48,7 +50,19 @@ export function Slider({
 }: SliderProps) {
   const [dragging, setDragging] = useState<number>();
   const [pointed, setPointed] = useState(0);
+  const committing = useRef(false);
   const shown = dragging ?? value;
+
+  // Released where it was, there is no change event: without this it would stay there, whatever
+  // the TV says. That event comes right after the pointer is released, hence the wait.
+  const isDragging = dragging !== undefined;
+  useEffect(() => {
+    if (!isDragging) return;
+    const release = () =>
+      setTimeout(() => committing.current || setDragging(undefined));
+    window.addEventListener('pointerup', release);
+    return () => window.removeEventListener('pointerup', release);
+  }, [isDragging]);
 
   const point = (next?: number) => {
     if (next !== undefined) setPointed(next);
@@ -64,8 +78,13 @@ export function Slider({
 
   // React's onChange fires while dragging; the native event fires once, on release.
   const commitOnRelease = (input: HTMLInputElement | null) => {
-    const commit = () =>
-      void onCommit(input!.valueAsNumber).finally(() => setDragging(undefined));
+    const commit = () => {
+      committing.current = true;
+      void onCommit(input!.valueAsNumber).finally(() => {
+        committing.current = false;
+        setDragging(undefined);
+      });
+    };
     input?.addEventListener('change', commit);
     return () => input?.removeEventListener('change', commit);
   };

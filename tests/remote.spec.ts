@@ -108,3 +108,27 @@ test('keeps the computer awake until the end', async ({ app, page }) => {
   await app.setStatus(null);
   await expect.poll(awake).toBe(false);
 });
+
+test('follows the TV after a slider goes back where it was', async ({
+  app,
+  page,
+}) => {
+  await app.cast();
+  const slider = page.getByRole('slider', { name: 'Volume' });
+  const volume = page.locator('.volume .slider > span');
+  const box = (await slider.boundingBox())!;
+  const y = box.y + box.height / 2;
+  const start = box.x + 8 + (box.width - 16) * 0.3;
+  await page.mouse.move(start, y);
+  await page.mouse.down();
+  await page.mouse.move(start + 60, y, { steps: 4 });
+  await expect(volume).not.toHaveText('30%');
+  await page.mouse.move(start, y, { steps: 4 });
+  await expect(volume).toHaveText('30%');
+  // Away from the bar, as it often happens.
+  await page.mouse.move(start, y + 60);
+  await page.mouse.up();
+  // Someone uses the remote of the TV.
+  await app.setStatus({ volume: 0.06 });
+  await expect(volume).toHaveText('6%');
+});
