@@ -1,18 +1,19 @@
 /* Same palette as src/App.css. */
 :root {
-  --bg: #171311;
-  --surface: #221c19;
-  --raised: #322a26;
-  --raised-hover: #40362f;
-  --line: #4a3f38;
-  --text: #f6f0ec;
-  --muted: #c3b6ad;
-  --accent: #f27a45;
-  --accent-hover: #ff9262;
-  --on-accent: #210e05;
+  --bg: #f6f6f8;
+  --surface: #e9eaee;
+  --raised: #e1e2e6;
+  --raised-hover: #d9dbe0;
+  --line: #c9cbd1;
+  --text: #1d1e22;
+  --muted: #5b5e66;
+  --accent: #b8431a;
+  --accent-hover: #a33a15;
+  --on-accent: #ffffff;
+  --shadow: rgb(20 22 30 / 35%);
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
 
-  color-scheme: dark;
+  color-scheme: light dark;
   color: var(--text);
   background: var(--bg);
   font:
@@ -20,6 +21,22 @@
     sans-serif;
   overflow-x: clip;
   scrollbar-color: var(--line) var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1e1f22;
+    --surface: #28292d;
+    --raised: #36383e;
+    --raised-hover: #43454c;
+    --line: #50535b;
+    --text: #f0f0f2;
+    --muted: #a9acb4;
+    --accent: #f27a45;
+    --accent-hover: #ff9262;
+    --on-accent: #210e05;
+    --shadow: rgb(0 0 0 / 75%);
+  }
 }
 
 @font-face {
@@ -235,7 +252,7 @@ header button:hover {
   background: #050404;
   box-shadow:
     0 0 0 1px var(--line),
-    0 50px 90px -30px rgb(242 122 69 / 35%);
+    0 50px 90px -30px var(--shadow);
 }
 
 .tv img {
@@ -250,24 +267,13 @@ header button:hover {
   position: absolute;
   bottom: 0;
   left: -6%;
-  width: 52%;
+  width: 66%;
   overflow: hidden;
   border-radius: 12px;
   background: var(--surface);
   box-shadow:
     0 0 0 1px var(--line),
-    0 30px 60px -12px #000;
-}
-
-/* The title bar of the app, which a picture of the page does not have. */
-.window::before {
-  content: '';
-  display: block;
-  height: 22px;
-  background:
-    radial-gradient(circle at 14px 12px, var(--line) 4.5px, #0000 5px),
-    radial-gradient(circle at 29px 12px, var(--line) 4.5px, #0000 5px),
-    radial-gradient(circle at 44px 12px, var(--line) 4.5px, #0000 5px);
+    0 30px 60px -12px var(--shadow);
 }
 
 .window img {
@@ -462,7 +468,7 @@ footer p {
 
   .window {
     left: 5%;
-    width: 56%;
+    width: 68%;
   }
 
   .features,

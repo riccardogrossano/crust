@@ -21,7 +21,17 @@
       property="og:url"
       content="https://riccardogrossano.github.io/crust/"
     />
-    <meta name="theme-color" content="#171311" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="theme-color"
+      content="#f6f6f8"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#1e1f22"
+      media="(prefers-color-scheme: dark)"
+    />
     <link rel="icon" href="icon.svg" />
     <link rel="stylesheet" href="style.css" />
     <script src="page.js"></script>
@@ -85,20 +95,29 @@
             <img src="scene.svg" alt="" width="1600" height="900" />
           </div>
           <div class="window">
-            <img
-              lang="en"
-              src="app-en.png"
-              width="1280"
-              height="1320"
-              alt="The Crust window: a queue of files and, below, the remote for the video playing on the TV."
-            />
-            <img
-              lang="it"
-              src="app-it.png"
-              width="1280"
-              height="1320"
-              alt="La finestra di Crust: una coda di file e, sotto, il telecomando del video in riproduzione sulla TV."
-            />
+            <picture lang="en">
+              <source
+                srcset="app-en-dark.png"
+                media="(prefers-color-scheme: dark)"
+              />
+              <img
+                src="app-en-light.png"
+                width="1760"
+                height="1600"
+                alt="The Crust window: the queue and the recent files on the left; on the right, the video playing on the TV and its remote."
+              /> </picture
+            ><picture lang="it">
+              <source
+                srcset="app-it-dark.png"
+                media="(prefers-color-scheme: dark)"
+              />
+              <img
+                src="app-it-light.png"
+                width="1760"
+                height="1600"
+                alt="La finestra di Crust: a sinistra la coda e i file recenti; a destra il video in riproduzione sulla TV e il suo telecomando."
+              />
+            </picture>
           </div>
         </div>
       </section>
@@ -188,18 +207,59 @@
           </div>
           <div>
             <dt>
+              <span lang="en">Torrents, while they download</span
+              ><span lang="it">Torrent, mentre si scaricano</span>
+            </dt>
+            <dd class="muted">
+              <span lang="en"
+                >Open a magnet link or a <code>.torrent</code> file and watch
+                the video while it arrives. Only for files you have the right to
+                download: others in the torrent can see your IP address. Crust
+                never sends files to them.
+                <a href="https://github.com/riccardogrossano/crust#torrents"
+                  >How it works</a
+                ></span
+              ><span lang="it"
+                >Apri un link magnet o un file <code>.torrent</code> e guarda il
+                video mentre arriva. Solo per file che hai il diritto di
+                scaricare: chi partecipa al torrent vede il tuo indirizzo IP.
+                Crust non invia mai file agli altri.
+                <a
+                  href="https://github.com/riccardogrossano/crust/blob/main/README.it.md#torrent"
+                  >Come funziona</a
+                ></span
+              >
+            </dd>
+          </div>
+          <div>
+            <dt>
+              <span lang="en">Light or dark</span
+              ><span lang="it">Chiara o scura</span>
+            </dt>
+            <dd class="muted">
+              <span lang="en"
+                >It follows your computer, or the choice you make in the
+                settings.</span
+              ><span lang="it"
+                >Segue il computer, oppure la scelta che fai nelle
+                impostazioni.</span
+              >
+            </dd>
+          </div>
+          <div>
+            <dt>
               <span lang="en">It stays at home</span
               ><span lang="it">Resta a casa tua</span>
             </dt>
             <dd class="muted">
               <span lang="en"
                 >Files go from your computer to the TV over your own network. No
-                account. Crust only contacts GitHub, to ask whether there is a
-                new version.</span
+                account. Apart from the torrents you open, Crust only contacts
+                GitHub, to ask whether there is a new version.</span
               ><span lang="it"
                 >I file passano dal computer alla TV sulla tua rete. Nessun
-                account. Crust contatta solo GitHub, per sapere se c’è una
-                versione nuova.</span
+                account. A parte i torrent che apri, Crust contatta solo GitHub,
+                per sapere se c’è una versione nuova.</span
               >
             </dd>
           </div>
@@ -213,14 +273,15 @@
         </h2>
         <p class="muted">
           <span lang="en"
-            >Crust picks the best connection it finds, and you can change it.
-            Videos are never re-encoded, so the TV must support their format:
-            MP4 with H.264 and AAC is the safest.</span
+            >Crust picks the best connection it finds, and you can change it. It
+            picks a Google speaker only for music. Videos are never re-encoded,
+            so the TV must support their format: MP4 with H.264 and AAC is the
+            safest.</span
           ><span lang="it"
             >Crust sceglie da sola il collegamento migliore tra quelli che
-            trova, e puoi cambiarlo. Il video non viene mai ricodificato, quindi
-            la TV deve supportarne il formato: MP4 con H.264 e AAC è il più
-            sicuro.</span
+            trova, e puoi cambiarlo. Un altoparlante Google lo sceglie solo per
+            la musica. Il video non viene mai ricodificato, quindi la TV deve
+            supportarne il formato: MP4 con H.264 e AAC è il più sicuro.</span
           >
         </p>
         <div
