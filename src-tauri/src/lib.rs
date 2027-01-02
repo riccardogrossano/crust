@@ -27,6 +27,7 @@ use tauri::{
     Manager, RunEvent, State, async_runtime,
     ipc::{Channel, Response},
 };
+use tauri_plugin_window_state::StateFlags;
 use torrent::Torrents;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
@@ -320,6 +321,12 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
+        .plugin(
+            // The size of the last time. Not the position, which may be on a screen that is gone.
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::SIZE | StateFlags::MAXIMIZED)
+                .build(),
+        )
         .setup(|app| {
             language::load(app.handle());
             menu::create(app.handle())?;
