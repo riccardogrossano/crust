@@ -7,6 +7,7 @@ import {
   castControl,
   castLoad,
   castStatus,
+  closeTorrents,
   getDevices,
   keepAwake,
   KINDS,
@@ -22,6 +23,7 @@ import {
   fileType,
   isAirPlayFormat,
   isSupported,
+  isTorrent,
   SUPPORTED,
   unsupported,
 } from './files';
@@ -36,6 +38,7 @@ import { Screen } from './Screen';
 import { Select } from './Select';
 import { Settings } from './Settings';
 import { SubtitleSelect } from './SubtitleSelect';
+import { DownloadStatus, Torrent } from './Torrent';
 import { useUpdate } from './update';
 import { UpdateNotice } from './UpdateNotice';
 import {
@@ -51,6 +54,7 @@ import { t } from './language';
 const AUTO = 'auto';
 const TARGET_KEY = 'target';
 const TARGET_NAME_KEY = 'targetName';
+const TORRENTS_KEY = 'torrents';
 
 /** Why AirPlay cannot take a file, if so. */
 const airPlayFormatProblem = (media: MediaInfo) => {
@@ -95,6 +99,13 @@ export function App() {
   useEffect(() => {
     latest.current = { casting, subtitle };
   });
+  const [torrents, setTorrents] = useState(
+    () => localStorage.getItem(TORRENTS_KEY) === 'on',
+  );
+  /** The open window for torrents, with the file dropped on the app, if any. */
+  const [torrent, setTorrent] = useState<{ dropped?: string }>();
+  /** Waiting for the first part of a torrent. */
+  const [starting, setStarting] = useState(false);
   const [dropping, setDropping] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -131,8 +142,10 @@ export function App() {
 
   /** Shares one file of the queue, the only one the LAN can reach. */
   const openFile = useCallback(async (path: string) => {
-    const shared = await shareFile(path);
-    const start = remember(path);
+    setStarting(isTorrent(path));
+    const shared = await shareFile(path).finally(() => setStarting(false));
+    // Torrents are deleted in the end, so they leave no trace in the history.
+    const start = isTorrent(path) ? 0 : remember(path);
     const match = shared.subtitles.indexOf(subtitleLabel.current ?? '?');
     const track = match < 0 ? null : match;
     setWantedSpeed(undefined);
@@ -260,6 +273,9 @@ export function App() {
   const addFiles = useCallback(
     (paths: string[]) => {
       setError(undefined);
+      const dropped = paths.find(path => /\.torrent$/i.test(path));
+      if (dropped)
+        return torrents ? setTorrent({ dropped }) : setError(t('torrentsOff'));
       const added = paths.filter(
         path => isSupported(path) && !files.includes(path),
       );
@@ -269,7 +285,7 @@ export function App() {
       setFiles([...files, ...added]);
       if (!current && !loading) void preview(added[0]);
     },
-    [files, current, loading, preview],
+    [files, current, loading, preview, torrents],
   );
 
   useEffect(() => {
@@ -284,12 +300,26 @@ export function App() {
 
   const changeQueue = (next: string[]) => {
     setFiles(next);
+    if (files.some(isTorrent) && !next.some(isTorrent))
+      closeTorrents().catch(showError);
     if (!current || next.includes(current)) return;
     // The open file was removed: move to the one that took its place.
     const replacement = next[Math.min(index, next.length - 1)];
     if (replacement) return void preview(replacement);
     setCurrent(undefined);
     setMedia(undefined);
+  };
+
+  /** What is inside the file can be read only now. */
+  const completeDownload = async () => {
+    if (casting || loading || !current) return;
+    await preview(current);
+    setPosition(position);
+  };
+
+  const chooseTorrents = (on: boolean) => {
+    setTorrents(on);
+    localStorage.setItem(TORRENTS_KEY, on ? 'on' : 'off');
   };
 
   const chooseTarget = (id: string) => {
@@ -454,9 +484,21 @@ export function App() {
             {t('add')}
           </button>
         )}
+        {torrents && (
+          <button
+            className="round quiet"
+            aria-label={t('openTorrent')}
+            title={t('openTorrent')}
+            onClick={() => setTorrent({})}
+          >
+            <Icon name="magnet" />
+          </button>
+        )}
         <Settings
           update={update}
           blocked={updateBlocked}
+          torrents={torrents}
+          onTorrents={chooseTorrents}
           onLanguage={renderAgain}
         />
       </header>
@@ -468,7 +510,21 @@ export function App() {
         </div>
       )}
 
+      {torrent && (
+        <Torrent
+          {...torrent}
+          onClose={() => setTorrent(undefined)}
+          onOpen={addFiles}
+        />
+      )}
+
       <UpdateNotice update={update} blocked={updateBlocked} />
+
+      {starting && (
+        <p className="notice" role="status">
+          {t('torrentStarting')}
+        </p>
+      )}
 
       {!automaticLabel && <p className="hint">{t('noTvHelp')}</p>}
 
@@ -565,6 +621,13 @@ export function App() {
             </>
           )}
           {preparation}
+          {media.downloading && (
+            <DownloadStatus
+              // Checks again after casting, when the file can be replaced.
+              key={`${media.url} ${isCasting}`}
+              onComplete={() => void completeDownload()}
+            />
+          )}
         </section>
       )}
     </main>

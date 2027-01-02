@@ -7,6 +7,7 @@ mod language;
 mod media;
 mod menu;
 mod restart;
+mod torrent;
 mod update;
 
 use std::{
@@ -26,6 +27,7 @@ use tauri::{
     Manager, RunEvent, State, async_runtime,
     ipc::{Channel, Response},
 };
+use torrent::Torrents;
 
 const TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -48,6 +50,8 @@ struct MediaInfo {
     prepared: Option<usize>,
     /// Whether that copy is in stereo, so that TVs can change its speed.
     stereo: bool,
+    /// Until it is complete, what is inside is unknown.
+    downloading: bool,
 }
 
 impl MediaInfo {
@@ -62,6 +66,7 @@ impl MediaInfo {
             audio: file.audio.iter().map(|track| track.label()).collect(),
             prepared: file.prepared.as_ref().map(|(track, _)| *track),
             stereo: file.prepared.as_ref().is_some_and(|(_, copy)| copy.stereo),
+            downloading: file.downloading().is_some(),
         })
     }
 }
@@ -92,18 +97,38 @@ fn devices(devices: State<Devices>) -> Vec<Device> {
     devices
 }
 
-// Off the main thread, because it waits for FFmpeg to read the file.
-#[tauri::command(async)]
-fn share_file(
+#[tauri::command]
+async fn share_file(
     path: PathBuf,
-    shared: State<Shared>,
-    port: State<MediaPort>,
-    preparing: State<Arc<Preparing>>,
+    shared: State<'_, Shared>,
+    port: State<'_, MediaPort>,
+    preparing: State<'_, Arc<Preparing>>,
+    torrents: State<'_, Torrents>,
 ) -> Result<MediaInfo, String> {
     preparing.cancel();
-    let file = SharedFile::new(path)?;
+    let download = if torrent::is_torrent(&path) {
+        Some(torrents.download(&path).await?)
+    } else {
+        torrents.pause_all().await?;
+        None
+    };
+    // It waits for FFmpeg to read the file.
+    let open = move || match download {
+        Some(download) => SharedFile::downloaded(download),
+        None => SharedFile::new(path),
+    };
+    let mut file = async_runtime::spawn_blocking(open)
+        .await
+        .map_err(|e| e.to_string())??;
+    let mut shared = shared.lock().unwrap();
+    // The same download, now complete: keeps the subtitles the user added in the meantime.
+    if let Some(old) = shared.take_if(|old| old.download.is_some() && old.path == file.path)
+        && old.duration == 0.0
+    {
+        file.subtitles.extend(old.subtitles);
+    }
     let info = MediaInfo::new(&file, port.0)?;
-    *shared.lock().unwrap() = Some(file);
+    *shared = Some(file);
     Ok(info)
 }
 
@@ -205,7 +230,13 @@ async fn cast_load(
     with_timeout(move |deadline| match device.protocol {
         Protocol::Chromecast { ip, port, .. } => {
             let url = file.url(media_port, ip)?;
-            chromecast::load(ip, port, &file, url, subtitle, start, deadline)
+            if start == 0.0 || file.downloading().is_none() {
+                return chromecast::load(ip, port, &file, url, subtitle, start, deadline);
+            }
+            // The TV answers only when it has the data, and after 10 seconds it hangs up. The
+            // beginning is already here, and it waits longer for a jump.
+            chromecast::load(ip, port, &file, url, subtitle, 0.0, deadline)?;
+            chromecast::control(ip, port, Action::Seek(start), deadline).map(drop)
         }
         Protocol::Dlna {
             ip, av_transport, ..
@@ -290,6 +321,7 @@ pub fn run() {
             ffmpeg::clean();
             app.manage(Casting::default());
             app.manage(Awake::default());
+            app.manage(Torrents::default());
             app.manage(update::Found::default());
             app.manage(Arc::new(Preparing::default()));
             let shared = Shared::default();
@@ -308,6 +340,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             devices,
             share_file,
+            torrent::list_torrent,
+            torrent::torrent_progress,
+            torrent::close_torrents,
             missing_files,
             add_subtitle,
             prepare_audio,
@@ -331,6 +366,11 @@ pub fn run() {
                 app.state::<Arc<Preparing>>().cancel();
                 // Stops the extraction of subtitles, since nothing is dropped at exit.
                 app.state::<Shared>().lock().unwrap().take();
+                // Windows does not delete open files. The app must close anyway.
+                let _ = async_runtime::block_on(async {
+                    tokio::time::timeout(Duration::from_secs(3), app.state::<Torrents>().close())
+                        .await
+                });
                 ffmpeg::clean();
             }
         });

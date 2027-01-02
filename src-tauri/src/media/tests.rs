@@ -105,3 +105,17 @@ fn serves_the_subtitles_inside_the_video() {
     assert!(!extracted.exists());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn understands_the_ranges_tvs_ask_for() {
+    assert_eq!(parse_range("bytes=2-4", 10), Some((2, 5)));
+    assert_eq!(parse_range("bytes=2-", 10), Some((2, 10)));
+    assert_eq!(parse_range("bytes=2-99", 10), Some((2, 10)));
+    assert_eq!(parse_range("bytes=-3", 10), Some((7, 10)));
+    assert_eq!(parse_range("bytes=-30", 10), Some((0, 10)));
+    // Past the end: answered with 416.
+    assert_eq!(parse_range("bytes=10-", 10), Some((10, 10)));
+    for invalid in ["bytes=4-2", "bytes=a-b", "bytes=1-2,4-5", "bytes=-", "2-4"] {
+        assert_eq!(parse_range(invalid, 10), None, "{invalid}");
+    }
+}

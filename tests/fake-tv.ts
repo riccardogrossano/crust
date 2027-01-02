@@ -4,7 +4,7 @@ import {
   type Locator,
   type Page,
 } from '@playwright/test';
-import type { Action, Device, MediaInfo, Playback } from '../src/api';
+import type { Action, Device, Download, MediaInfo, Playback } from '../src/api';
 
 /** What the page finds instead of the Rust side of the app. */
 interface FakeTv {
@@ -30,6 +30,8 @@ interface FakeTv {
   offline: boolean;
   /** Whether installing it fails. */
   updateFails: boolean;
+  /** The torrent being downloaded, if any. */
+  download: Download | null;
   /** The seconds of the frames asked for. */
   frames: number[];
   /** False when the app is not listening yet. */
@@ -38,6 +40,7 @@ interface FakeTv {
 
 interface Arguments {
   path: string;
+  source: string;
   paths: string[];
   options: { multiple?: boolean };
   device: { kind: string };
@@ -93,6 +96,7 @@ function install() {
     update: sessionStorage.getItem('update'),
     offline: false,
     updateFails: false,
+    download: null,
     frames: [],
     emit: (event, payload) => {
       const found = [...listeners].filter(([, l]) => l.event === event);
@@ -105,6 +109,7 @@ function install() {
 
   const mediaInfo = (path: string): MediaInfo => {
     const name = path.split('/').pop()!;
+    const downloading = path.startsWith('torrent:') && tv.download!.done < 1;
     const [kind, sample] = /jpg$/.test(name)
       ? ['image/jpeg', 'foto.jpg']
       : /mp3$/.test(name)
@@ -116,12 +121,13 @@ function install() {
       name,
       mime: kind,
       url: `/tests/media/${sample}?${name}`,
-      duration: kind.startsWith('video/') ? 600 : 0,
+      duration: kind.startsWith('video/') && !downloading ? 600 : 0,
       subtitles:
         name === 'a.mp4' ? ['en', 'it'] : /mkv$/.test(name) ? ['it'] : [],
       audio: /mkv$/.test(name) ? ['ita · AC3 5.1', 'eng · AC3 5.1'] : [],
       prepared: null,
       stereo: false,
+      downloading,
     };
   };
   let open = mediaInfo('/x/a.mp4');
@@ -168,6 +174,7 @@ function install() {
     const details = [
       a.device?.kind,
       a.path,
+      a.source,
       a.action && JSON.stringify(a.action),
       command === 'cast_load' && `subtitle=${a.subtitle} start=${a.start}`,
       command === 'prepare_audio' && `track=${a.track} stereo=${a.stereo}`,
@@ -204,6 +211,8 @@ function install() {
         return tv.update;
       case 'plugin:app|version':
         return '1.2.3';
+      case 'torrent_progress':
+        return tv.download;
       case 'devices':
         return tv.devices;
       case 'cast_status':
@@ -224,6 +233,16 @@ function install() {
         return a.options.multiple ? tv.files : '/x/altro.srt';
       case 'share_file':
         return (open = mediaInfo(a.path));
+      case 'list_torrent':
+        if (!a.source.includes('btih')) throw 'Link non valido';
+        tv.download = { done: 0.25, speed: 2_100_000, peers: 12 };
+        return ['1/uno.mp4', '2/due.mkv', '3/virus.exe'].map(name => ({
+          path: `torrent:abc/${name}`,
+          size: 1_500_000_000,
+        }));
+      case 'close_torrents':
+        tv.download = null;
+        return null;
       case 'add_subtitle':
         return [...open.subtitles, 'altro.srt'];
       case 'prepare_audio':

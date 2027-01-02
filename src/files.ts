@@ -12,6 +12,9 @@ const extension = (path: string) => path.split('.').pop()!.toLowerCase();
 export const isSupported = (path: string) =>
   SUPPORTED.includes(extension(path));
 
+/** Files inside a torrent have an address made by Rust instead of a path. */
+export const isTorrent = (path: string) => path.startsWith('torrent:');
+
 /** The ones macOS plays by itself, since AirPlay takes nothing else. */
 export const isAirPlayFormat = (path: string) =>
   !['mkv', 'webm', 'ogg', ...EXTENSIONS.image].includes(extension(path));

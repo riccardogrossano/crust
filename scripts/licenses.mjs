@@ -88,6 +88,8 @@ const STANDARD = {
   MIT: /Permission is hereby granted, free of charge/,
   'BSD-3-Clause': /Neither the name/,
   'MPL-2.0': /^Mozilla Public License Version 2\.0/,
+  'Apache-2.0': /^\s*Apache License\s+Version 2\.0[^]*END OF TERMS/,
+  Zlib: /This software is provided 'as-is'/,
 };
 for (const { title, license, authors } of without) {
   const known = Object.keys(STANDARD).find(id => license?.includes(id));
@@ -97,7 +99,9 @@ for (const { title, license, authors } of without) {
   if (!text) throw new Error(`No license text for ${title}`);
   const body = text.replace(/^.*copyright (\(c\)|©|\d).*\n+/gim, '');
   const owner = `Copyright (c) ${authors.join(', ') || 'the authors of the library'}`;
-  const standard = known === 'MPL-2.0' ? text : `${owner}\n\n${body}`;
+  // These two are the same for everyone, without the name of an owner.
+  const shared = known === 'MPL-2.0' || known === 'Apache-2.0';
+  const standard = shared ? text : `${owner}\n\n${body}`;
   groups.set(standard, [...(groups.get(standard) ?? []), title]);
 }
 

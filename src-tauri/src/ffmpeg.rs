@@ -179,9 +179,10 @@ pub fn thumbnail(video: &Path, time: f32) -> Option<Vec<u8>> {
     (!output.stdout.is_empty()).then_some(output.stdout)
 }
 
-/// A copy is about as big as the original. Leaves some room for the system.
-fn require_space(video: &Path, dir: &TempDir) -> std::io::Result<()> {
-    if fs4::available_space(&dir.0)? < video.metadata()?.len() + 2_000_000_000 {
+/// Leaves some room for the system.
+pub fn require_space(size: u64, dir: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dir)?;
+    if fs4::available_space(dir)? < size + 2_000_000_000 {
         return Err(std::io::Error::other(t("noSpace")));
     }
     Ok(())
@@ -222,7 +223,9 @@ impl Preparing {
         let failed = |e: std::io::Error| format!("{message}: {e}");
         let mut ffmpeg = tool("ffmpeg").ok_or(t("needsFfmpeg"))?;
         let dir = TempDir::new(name).map_err(failed)?;
-        require_space(video, &dir).map_err(failed)?;
+        // A copy is about as big as the original.
+        let size = video.metadata().map_err(failed)?.len();
+        require_space(size, &dir.0).map_err(failed)?;
         let path = dir.0.join("video.mkv");
         let stereo = stereo || !track.is_playable();
         let mut child = ffmpeg

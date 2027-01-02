@@ -7,16 +7,20 @@ use std::{
 
 use axum::{
     Router,
+    body::Body,
     extract::{Path, Request, State},
-    http::{HeaderValue, StatusCode, header},
+    http::{HeaderValue, Method, StatusCode, header},
     response::{IntoResponse, Response},
     routing::get,
 };
+use tokio::io::AsyncReadExt;
+use tokio_util::io::ReaderStream;
 use tower_http::services::ServeFile;
 
 use crate::{
     ffmpeg::{self, Job, Prepared, Track},
     language::t,
+    torrent::Download,
 };
 
 /// Tells DLNA devices that they can jump to any point; without it they refuse to seek.
@@ -34,6 +38,8 @@ pub struct SharedFile {
     pub duration: f32,
     /// The copy to send instead of the original, and the audio track it has.
     pub prepared: Option<(usize, Arc<Prepared>)>,
+    /// Where the file comes from, when it is not the user's.
+    pub download: Option<Download>,
 }
 
 #[derive(Clone)]
@@ -86,7 +92,35 @@ impl SharedFile {
             audio: probe.audio,
             duration: probe.duration,
             prepared: None,
+            download: None,
         })
+    }
+
+    /// A file of a torrent. FFmpeg can read what is inside only when it is complete.
+    pub fn downloaded(download: Download) -> Result<Self, String> {
+        if download.is_complete() {
+            let file = Self::new(download.path.clone())?;
+            return Ok(Self {
+                download: Some(download),
+                ..file
+            });
+        }
+        Ok(Self {
+            token: new_token(&download.path),
+            mime: mime_of(&download.path),
+            path: download.path.clone(),
+            subtitles: Vec::new(),
+            audio: Vec::new(),
+            duration: 0.0,
+            prepared: None,
+            download: Some(download),
+        })
+    }
+
+    /// The download to read from, until it is over.
+    pub fn downloading(&self) -> Option<&Download> {
+        let download = self.download.as_ref().filter(|_| self.prepared.is_none());
+        download.filter(|download| !download.is_complete())
     }
 
     /// The same file, sent from another copy. The new address keeps the TV from mixing the two.
@@ -238,9 +272,23 @@ async fn serve(State(shared): State<Shared>, Path(token): Path<String>, req: Req
     let file = shared.lock().unwrap().clone();
     match file {
         Some(file) if file.token == token => {
-            match ServeFile::new(file.served()).try_call(req).await {
+            let response = match file.downloading() {
+                Some(download) => {
+                    let range = req.headers().get(header::RANGE);
+                    let range =
+                        range.and_then(|range| parse_range(range.to_str().ok()?, download.size));
+                    let head = req.method() == Method::HEAD;
+                    serve_download(download, &file.mime, range, head).await
+                }
+                None => ServeFile::new(file.served())
+                    .try_call(req)
+                    .await
+                    .map(IntoResponse::into_response)
+                    .map_err(|e| e.to_string()),
+            };
+            match response {
                 Ok(response) => {
-                    let mut response = with_cors(response.into_response());
+                    let mut response = with_cors(response);
                     let headers = response.headers_mut();
                     headers.insert(
                         "contentfeatures.dlna.org",
@@ -257,6 +305,58 @@ async fn serve(State(shared): State<Shared>, Path(token): Path<String>, req: Req
         }
         _ => StatusCode::NOT_FOUND.into_response(),
     }
+}
+
+/// Like `ServeFile`, for a file that is not complete yet.
+async fn serve_download(
+    download: &Download,
+    mime: &str,
+    range: Option<(u64, u64)>,
+    head: bool,
+) -> Result<Response, String> {
+    let size = download.size;
+    let (start, end) = range.unwrap_or((0, size));
+    let response = Response::builder()
+        .header(header::CONTENT_TYPE, mime)
+        .header(header::ACCEPT_RANGES, "bytes");
+    let response = if start >= size {
+        response
+            .status(StatusCode::RANGE_NOT_SATISFIABLE)
+            .header(header::CONTENT_RANGE, format!("bytes */{size}"))
+            .body(Body::empty())
+    } else {
+        let response = response.header(header::CONTENT_LENGTH, end - start);
+        let response = match range {
+            Some(_) => response.status(StatusCode::PARTIAL_CONTENT).header(
+                header::CONTENT_RANGE,
+                format!("bytes {start}-{}/{size}", end - 1),
+            ),
+            None => response,
+        };
+        let body = if head {
+            Body::empty()
+        } else {
+            let part = download.read_from(start).await?.take(end - start);
+            Body::from_stream(ReaderStream::new(part))
+        };
+        response.body(body)
+    };
+    response.map_err(|e| e.to_string())
+}
+
+/// The first byte and the one after the last. None when it is not a single valid range, which
+/// means the whole file.
+fn parse_range(range: &str, size: u64) -> Option<(u64, u64)> {
+    let (start, end) = range.trim().strip_prefix("bytes=")?.split_once('-')?;
+    if start.is_empty() {
+        return Some((size.saturating_sub(end.parse().ok()?), size));
+    }
+    let start = start.parse().ok()?;
+    if end.is_empty() {
+        return Some((start, size));
+    }
+    let end: u64 = end.parse().ok()?;
+    (start <= end).then(|| (start, end.saturating_add(1).min(size)))
 }
 
 async fn serve_subtitle(

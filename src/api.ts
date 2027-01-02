@@ -33,6 +33,8 @@ export interface MediaInfo {
   prepared: number | null;
   /** Whether that copy is in stereo, so that TVs can change its speed. */
   stereo: boolean;
+  /** Part of a torrent still arriving: until it is complete, what is inside is unknown. */
+  downloading: boolean;
 }
 
 export interface Playback {
@@ -56,11 +58,32 @@ export type Action =
   | { speed: number }
   | { subtitle: number | null };
 
+export interface TorrentFile {
+  /** To be used like the path of any other file. */
+  path: string;
+  size: number;
+}
+
+export interface Download {
+  /** From 0 to 1. */
+  done: number;
+  /** In bytes per second. */
+  speed: number;
+  peers: number;
+}
+
 export const getDevices = () => invoke<Device[]>('devices');
 export const getMissing = (paths: string[]) =>
   invoke<string[]>('missing_files', { paths });
 export const shareFile = (path: string) =>
   invoke<MediaInfo>('share_file', { path });
+/** `source` is a magnet link or the path of a `.torrent` file. */
+export const listTorrent = (source: string) =>
+  invoke<TorrentFile[]>('list_torrent', { source });
+/** Null when the shared file does not come from a torrent. */
+export const getDownload = () => invoke<Download | null>('torrent_progress');
+/** Leaves the network and deletes the files. */
+export const closeTorrents = () => invoke<void>('close_torrents');
 export const addSubtitle = (path: string) =>
   invoke<string[]>('add_subtitle', { path });
 /** Null means cancelled. Without a track it goes back to the original file. */
