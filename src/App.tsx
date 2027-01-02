@@ -475,6 +475,7 @@ export function App() {
             <button className="primary" onClick={() => void chooseFiles()}>
               {t('chooseFiles')}
             </button>
+            <p className="hint">{t('or')}</p>
             <button onClick={() => setTorrent({})}>{t('addTorrent')}</button>
           </section>
         )}
