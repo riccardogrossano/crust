@@ -50,6 +50,7 @@ import { t } from './language';
 
 const AUTO = 'auto';
 const TARGET_KEY = 'target';
+const TARGET_NAME_KEY = 'targetName';
 
 /** Why AirPlay cannot take a file, if so. */
 const airPlayFormatProblem = (media: MediaInfo) => {
@@ -123,8 +124,10 @@ export function App() {
   );
   const chromecast = suitable.find(({ kind }) => kind === 'chromecast');
   const automatic = chromecast ?? (airPlay ? undefined : suitable[0]);
+  // Never replaced by another one, which could be in a different room.
+  const missing = !chosen && targetId !== AUTO && targetId !== AIRPLAY.id;
   const useAirPlay =
-    airPlay && !chosen && (targetId === AIRPLAY.id || !automatic);
+    airPlay && !chosen && !missing && (targetId === AIRPLAY.id || !automatic);
 
   /** Shares one file of the queue, the only one the LAN can reach. */
   const openFile = useCallback(async (path: string) => {
@@ -292,6 +295,8 @@ export function App() {
   const chooseTarget = (id: string) => {
     setTargetId(id);
     localStorage.setItem(TARGET_KEY, id);
+    const name = devices.find(device => device.id === id)?.name;
+    if (name) localStorage.setItem(TARGET_NAME_KEY, name);
   };
 
   const chooseFiles = async () => {
@@ -369,7 +374,7 @@ export function App() {
     }
   };
 
-  const target = useAirPlay ? undefined : (chosen ?? automatic);
+  const target = useAirPlay || missing ? undefined : (chosen ?? automatic);
   const automaticLabel = automatic
     ? `${automatic.name} (auto: ${KINDS[automatic.kind]})`
     : airPlay && 'AirPlay (auto)';
@@ -421,14 +426,22 @@ export function App() {
         <Select
           label={t('castTo')}
           value={
-            chosen?.id ??
-            (useAirPlay && targetId === AIRPLAY.id ? AIRPLAY.id : AUTO)
+            chosen || missing || (useAirPlay && targetId === AIRPLAY.id)
+              ? targetId
+              : AUTO
           }
           disabled={!!casting}
           title={casting && t('stopToChangeTv')}
           onChange={chooseTarget}
         >
           <option value={AUTO}>{automaticLabel || t('lookingForTvs')}</option>
+          {missing && (
+            <option value={targetId} disabled>
+              {localStorage.getItem(TARGET_NAME_KEY) ?? 'TV'}
+              {/* While casting, the remote already tells how it goes. */}
+              {!casting && `: ${t('notAvailable')}`}
+            </option>
+          )}
           {deviceOptions('chromecast')}
           <option value={AIRPLAY.id} disabled={!airPlay}>
             AirPlay{problem && `: ${problem}`}

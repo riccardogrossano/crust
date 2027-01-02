@@ -58,7 +58,7 @@ La TV scarica il file dal computer, quindi Crust deve restare aperta. Quando la 
 | Sottotitoli | sì | no | quelli incorporati, se la TV li gestisce |
 | Velocità | sì | no | no |
 
-La scelta automatica preferisce Chromecast, poi AirPlay, poi DLNA. Gli altoparlanti Google vengono scelti da soli solo per la musica. Nel menu puoi scegliere un altro dispositivo, e Crust lo ricorda.
+La scelta automatica preferisce Chromecast, poi AirPlay, poi DLNA. Gli altoparlanti Google vengono scelti da soli solo per la musica. Nel menu puoi scegliere un altro dispositivo, e Crust lo ricorda: se non è disponibile lo dice, invece di usarne un altro.
 
 I formati accettati sono MP4, M4V, MOV, WebM, MKV, MP3, M4A, AAC, FLAC, WAV, OGG, JPG, PNG, GIF e WebP. Il video non viene mai ricodificato, quindi la TV deve supportarne il formato: MP4 con H.264 e AAC è il più sicuro.
 

@@ -26,6 +26,30 @@ test('uses and remembers the chosen device', async ({ app, page }) => {
   await expect(app.menu(TARGET)).toHaveValue('dlna');
 });
 
+test('waits for the chosen device instead of using another', async ({
+  app,
+  page,
+}) => {
+  const tv = { id: 'cast', name: 'TV', kind: 'chromecast' } as const;
+  const bedroom = { ...tv, id: 'bedroom', name: 'Camera' };
+  await app.set({ devices: [tv, bedroom] });
+  await app.open('/x/a.mp4');
+  await app.menu(TARGET).selectOption('bedroom');
+  await app.set({ devices: [tv] });
+  const missing = page.getByRole('option', { name: 'Camera: non disponibile' });
+  await expect(missing).toBeAttached();
+  await expect(app.menu(TARGET)).toHaveValue('bedroom');
+  await app.findAirPlay();
+  await expect(app.button('Trasmetti')).toBeDisabled();
+  await app.set({ devices: [tv, bedroom] });
+  await expect(app.button('Trasmetti')).toBeEnabled();
+  await expect(missing).toHaveCount(0);
+  await app.set({ devices: [tv] });
+  await expect(app.button('Trasmetti')).toBeDisabled();
+  await app.menu(TARGET).selectOption('auto');
+  await expect(app.button('Trasmetti')).toBeEnabled();
+});
+
 test('picks a speaker by itself only for music', async ({ app }) => {
   await app.set({
     devices: [

@@ -58,7 +58,7 @@ The TV downloads the file from your computer, so Crust must stay open. Closing i
 | Subtitles | yes | no | embedded ones, if the TV handles them |
 | Speed | yes | no | no |
 
-By default Crust prefers Chromecast, then AirPlay, then DLNA. Google speakers are picked by themselves only for music. You can choose another device from the menu, and Crust remembers it.
+By default Crust prefers Chromecast, then AirPlay, then DLNA. Google speakers are picked by themselves only for music. You can choose another device from the menu, and Crust remembers it: when it is not available, Crust says so instead of using another one.
 
 Supported formats are MP4, M4V, MOV, WebM, MKV, MP3, M4A, AAC, FLAC, WAV, OGG, JPG, PNG, GIF and WebP. Video is never re-encoded, so the TV must support its format: MP4 with H.264 and AAC is the safest choice.
 
