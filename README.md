@@ -42,6 +42,7 @@ The TV downloads the file from your computer, so Crust must stay open. Closing i
 - **Recent files:** the last 20 files you opened, with the point you reached in videos. Files that no longer exist disappear on their own.
 - **Subtitles:** `.srt` and `.vtt` files next to the video (`film.srt`, `film.en.srt`), picked by hand or embedded in the video.
 - **Audio language and speed:** change them while watching; playback resumes from the same point.
+- **Light or dark:** follows the computer; you can choose one in the settings.
 - **Keyboard:** while casting, space to pause and the left and right arrows to skip 10 seconds. The same commands, and a few more, are in the *Playback* menu.
 - **Locked screen:** the computer does not go to sleep on its own while casting (Linux needs systemd). Closing the lid still interrupts playback.
 - **Torrents:** open a magnet link or a `.torrent` file and watch a video while it downloads. See [Torrents](#torrents).

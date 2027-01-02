@@ -204,10 +204,10 @@ async fn prepare_audio(
 
 /// A frame of the shared video as JPEG, or nothing without FFmpeg.
 #[tauri::command(async)]
-fn thumbnail(time: f32, shared: State<Shared>) -> Response {
+fn thumbnail(time: f32, width: u32, shared: State<Shared>) -> Response {
     let file = shared.lock().unwrap().clone();
-    let image =
-        file.and_then(|file| ffmpeg::thumbnail(&file.path, time, file.downloading().is_some()));
+    let image = file
+        .and_then(|file| ffmpeg::thumbnail(&file.path, time, width, file.downloading().is_some()));
     Response::new(image.unwrap_or_default())
 }
 

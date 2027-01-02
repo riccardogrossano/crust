@@ -1,4 +1,9 @@
 {
+  "theme": "Aspetto",
+  "themeAutomatic": "Automatico (del computer)",
+  "light": "Chiaro",
+  "dark": "Scuro",
+  "endsAt": "finisce alle {time}",
   "languageName": "Italiano",
   "notPrepared": "non per le copie preparate",
   "openFirst": "prima apri un file",
@@ -22,7 +27,7 @@
   "stopToChangeTv": "Interrompi la trasmissione per cambiare TV",
   "lookingForTvs": "Ricerca delle TV…",
   "add": "Aggiungi",
-  "addFiles": "File…",
+  "files": "File",
   "addTorrent": "Link magnet o torrent…",
   "close": "Chiudi",
   "noTvHelp": "Se la TV non compare, controlla che sia accesa e sulla stessa rete e che il sistema consenta a Crust l’accesso alla rete locale.",

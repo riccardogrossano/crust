@@ -40,3 +40,23 @@ test('looks for updates from the settings', async ({ app, page }) => {
     'Hai già la versione più recente.',
   );
 });
+
+test('follows the computer, or the chosen appearance', async ({
+  app,
+  page,
+}) => {
+  const html = page.locator('html');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await app.button('Impostazioni').click();
+  await app.menu('Aspetto').selectOption('Chiaro');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await app.button('Impostazioni').click();
+  await expect(app.menu('Aspetto')).toHaveValue('light');
+  await app.menu('Aspetto').selectOption('auto');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+});

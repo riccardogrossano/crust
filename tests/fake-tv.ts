@@ -122,7 +122,7 @@ function install() {
       name,
       mime: kind,
       url: `/tests/media/${sample}?${name}`,
-      duration: kind.startsWith('video/') && !downloading ? 600 : 0,
+      duration: kind.startsWith('video/') ? 600 : 0,
       subtitles:
         name === 'a.mp4'
           ? ['en', 'it']
@@ -218,6 +218,8 @@ function install() {
       case 'check_update':
         if (tv.offline) throw 'offline';
         return tv.update;
+      case 'plugin:window|set_theme':
+        return null;
       case 'plugin:app|version':
         return '1.2.3';
       case 'torrent_progress':
@@ -310,7 +312,7 @@ export class App {
   readonly error: Locator;
 
   constructor(readonly page: Page) {
-    this.rows = page.locator('.queue .open span');
+    this.rows = page.locator('aside > .queue .open span');
     this.current = page.locator('.player .name');
     this.error = page.getByRole('alert');
   }

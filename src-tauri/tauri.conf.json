@@ -13,13 +13,11 @@
     "windows": [
       {
         "title": "Crust",
-        "width": 720,
-        "height": 760,
-        "minWidth": 600,
-        "minHeight": 660,
-        "theme": "Dark",
-        "backgroundColor": "#221c19",
-        "titleBarStyle": "Transparent",
+        "width": 800,
+        "height": 820,
+        "minWidth": 640,
+        "minHeight": 600,
+        "titleBarStyle": "Overlay",
         "hiddenTitle": true,
         "backgroundThrottling": "disabled"
       }

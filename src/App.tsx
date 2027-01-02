@@ -18,6 +18,7 @@ import {
   type Device,
   type MediaInfo,
 } from './api';
+import { AddMenu } from './AddMenu';
 import { AudioSelect } from './AudioSelect';
 import {
   fileType,
@@ -52,6 +53,8 @@ import logo from '../src-tauri/icons/icon.svg';
 import { t } from './language';
 
 const AUTO = 'auto';
+/** How often the picture of the TV changes. */
+const STILL_SECONDS = 30;
 const TARGET_KEY = 'target';
 const TARGET_NAME_KEY = 'targetName';
 
@@ -104,6 +107,8 @@ export function App() {
   const [starting, setStarting] = useState<string>();
   /** The TV got the file before its subtitles were known. */
   const [unsent, setUnsent] = useState(false);
+  /** What the TV shows, not at every second: each one is a frame to extract. */
+  const [seen, setSeen] = useState({ time: 0, duration: 0 });
   const [dropping, setDropping] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -148,6 +153,7 @@ export function App() {
     const track = match < 0 ? null : match;
     setWantedSpeed(undefined);
     setMedia(shared);
+    setSeen({ time: 0, duration: 0 });
     setSubtitle(track);
     setCurrent(path);
     setPosition(start);
@@ -263,8 +269,15 @@ export function App() {
 
   // At every step, since the app may be closed at any time. Songs start over.
   const saveTime = useCallback(
-    (time: number) => {
-      if (current && fileType(current) === 'video') rememberTime(current, time);
+    (time: number, duration: number) => {
+      if (!current || fileType(current) !== 'video') return;
+      rememberTime(current, time);
+      const step = Math.floor(time / STILL_SECONDS) * STILL_SECONDS;
+      setSeen(old =>
+        old.time === step && old.duration === duration
+          ? old
+          : { time: step, duration },
+      );
     },
     [current],
   );
@@ -486,87 +499,91 @@ export function App() {
 
   return (
     <main className={dropping ? 'dropping' : undefined}>
-      <header>
-        <img src={logo} alt="" />
-        <h1>Crust</h1>
-        <Select
-          label={t('castTo')}
-          value={
-            chosen || missing || (useAirPlay && targetId === AIRPLAY.id)
-              ? targetId
-              : AUTO
-          }
-          disabled={!!casting}
-          title={casting && t('stopToChangeTv')}
-          onChange={chooseTarget}
-        >
-          <option value={AUTO}>{automaticLabel || t('lookingForTvs')}</option>
-          {missing && (
-            <option value={targetId} disabled>
-              {localStorage.getItem(TARGET_NAME_KEY) ?? 'TV'}
-              {/* While casting, the remote already tells how it goes. */}
-              {!casting && `: ${t('notAvailable')}`}
-            </option>
-          )}
-          {deviceOptions('chromecast')}
-          <option value={AIRPLAY.id} disabled={!airPlay}>
-            AirPlay{problem && `: ${problem}`}
-          </option>
-          {deviceOptions('dlna')}
-        </Select>
+      <aside>
+        <header data-tauri-drag-region>
+          <img src={logo} alt="" />
+          <h1>Crust</h1>
+        </header>
         {files.length > 0 && (
-          <Select
-            label={t('add')}
-            value=""
-            onChange={chosen =>
-              chosen === 'torrent' ? setTorrent({}) : void chooseFiles()
-            }
-          >
-            <option value="" disabled>
-              {t('add')}
-            </option>
-            <option value="files">{t('addFiles')}</option>
-            <option value="torrent">{t('addTorrent')}</option>
-          </Select>
+          <>
+            <h2>{t('queue')}</h2>
+            <Queue
+              files={files}
+              current={current}
+              starting={starting}
+              casting={!!casting}
+              disabled={loading}
+              onOpen={openFromQueue}
+              onChange={changeQueue}
+            />
+            <AddMenu
+              onFiles={() => void chooseFiles()}
+              onTorrent={() => setTorrent({})}
+            />
+          </>
         )}
-        <Settings
-          update={update}
-          blocked={updateBlocked}
-          onLanguage={renderAgain}
+        <History
+          queue={files}
+          onOpen={path => addFiles([path])}
+          onError={showError}
         />
-      </header>
+      </aside>
+      <div className="content">
+        <header data-tauri-drag-region>
+          <Select
+            label={t('castTo')}
+            value={
+              chosen || missing || (useAirPlay && targetId === AIRPLAY.id)
+                ? targetId
+                : AUTO
+            }
+            disabled={!!casting}
+            title={casting && t('stopToChangeTv')}
+            onChange={chooseTarget}
+          >
+            <option value={AUTO}>{automaticLabel || t('lookingForTvs')}</option>
+            {missing && (
+              <option value={targetId} disabled>
+                {localStorage.getItem(TARGET_NAME_KEY) ?? 'TV'}
+                {/* While casting, the remote already tells how it goes. */}
+                {!casting && `: ${t('notAvailable')}`}
+              </option>
+            )}
+            {deviceOptions('chromecast')}
+            <option value={AIRPLAY.id} disabled={!airPlay}>
+              AirPlay{problem && `: ${problem}`}
+            </option>
+            {deviceOptions('dlna')}
+          </Select>
+          <Settings
+            update={update}
+            blocked={updateBlocked}
+            onLanguage={renderAgain}
+          />
+        </header>
 
-      {error && (
-        <div role="alert" className="error">
-          <span>{error}</span>
-          <button onClick={() => setError(undefined)}>{t('close')}</button>
-        </div>
-      )}
+        {error && (
+          <div role="alert" className="error">
+            <span>{error}</span>
+            <button onClick={() => setError(undefined)}>{t('close')}</button>
+          </div>
+        )}
 
-      {torrent && (
-        <Torrent
-          {...torrent}
-          onClose={() => setTorrent(undefined)}
-          onOpen={addFiles}
-        />
-      )}
+        {torrent && (
+          <Torrent
+            {...torrent}
+            onClose={() => setTorrent(undefined)}
+            onOpen={addFiles}
+          />
+        )}
 
-      <UpdateNotice update={update} blocked={updateBlocked} />
+        <UpdateNotice update={update} blocked={updateBlocked} />
 
-      {!automaticLabel && <p className="hint">{t('noTvHelp')}</p>}
+        {preparation}
 
-      {files.length ? (
-        <Queue
-          files={files}
-          current={current}
-          starting={starting}
-          casting={!!casting}
-          disabled={loading}
-          onOpen={openFromQueue}
-          onChange={changeQueue}
-        />
-      ) : (
-        <>
+        {!automaticLabel && <p className="hint">{t('noTvHelp')}</p>}
+
+        {!files.length && (
           <section className="dropzone">
             <Icon name="add" />
             <h2>{t('dropHere')}</h2>
@@ -575,93 +592,104 @@ export function App() {
             </button>
             <button onClick={() => setTorrent({})}>{t('addTorrent')}</button>
           </section>
-          <History onOpen={path => addFiles([path])} onError={showError} />
-        </>
-      )}
+        )}
 
-      {media && (
-        <section className="player" aria-label={t('player')}>
-          <Screen key={media.url} media={media} on={!!casting} />
-          <p className="name">{media.name}</p>
-          {casting && loading && (
-            <p className="hint" role="status">
-              {t('startingOn')} {deviceName(casting)}…
-            </p>
-          )}
-          {casting && !loading && (
-            <Remote
-              device={casting}
+        {media && (
+          <section
+            className={`player ${fileType(media.name)}`}
+            aria-label={t('player')}
+          >
+            <Screen
+              key={media.url}
               media={media}
+              on={!!casting}
+              time={casting ? seen.time : position}
+              duration={media.duration || seen.duration}
               parts={download?.parts}
-              subtitle={subtitle}
-              onResend={unsent ? track => void resend(track) : undefined}
-              onSubtitle={track => chooseSubtitle(track, media.subtitles)}
-              info={downloadInfo}
-              audio={casting.kind !== 'airplay' && audioSelect}
-              onSpeedIgnored={offerSpeed}
-              onPrevious={
-                previousFile ? () => openFromQueue(previousFile) : undefined
-              }
-              onNext={nextFile ? () => openFromQueue(nextFile) : undefined}
-              onEnd={endCast}
-              onTime={saveTime}
-              onError={showError}
             />
-          )}
-          {!casting && (
-            <>
-              <button
-                className="primary action"
-                disabled={
-                  loading || update.updating || (!target && !useAirPlay)
+            <p className="name">{media.name}</p>
+            {casting && loading && (
+              <p className="hint" role="status">
+                {t('startingOn')} {deviceName(casting)}…
+              </p>
+            )}
+            {casting && !loading && (
+              <Remote
+                device={casting}
+                media={media}
+                parts={download?.parts}
+                subtitle={subtitle}
+                onResend={unsent ? track => void resend(track) : undefined}
+                onSubtitle={track => chooseSubtitle(track, media.subtitles)}
+                info={downloadInfo}
+                audio={casting.kind !== 'airplay' && audioSelect}
+                onSpeedIgnored={offerSpeed}
+                onPrevious={
+                  previousFile ? () => openFromQueue(previousFile) : undefined
                 }
-                onClick={() => {
-                  if (target) void cast(target);
-                  else if (isAirPlayConnected()) void cast(AIRPLAY);
-                  else showAirPlayMenu();
-                }}
-              >
-                <Icon name={useAirPlay ? 'airplay' : 'tv'} />
-                {t('cast')}
-              </button>
-              {media.duration > 0 && (
-                <>
-                  <p className="hint">{t('chooseStart')}</p>
-                  <SeekBar
-                    key={media.url}
-                    media={media}
-                    value={position}
-                    duration={media.duration}
-                    disabled={loading}
-                    onCommit={async time => setPosition(time)}
-                  />
-                </>
-              )}
-              <div className="options">
-                {audioSelect}
-                {tool &&
-                  media.mime.startsWith('video/') &&
-                  (tool === 'chromecast' ? (
-                    <SubtitleSelect
-                      subtitles={media.subtitles}
-                      value={subtitle}
+                onNext={nextFile ? () => openFromQueue(nextFile) : undefined}
+                onEnd={endCast}
+                onTime={saveTime}
+                onError={showError}
+              />
+            )}
+            {!casting && (
+              <>
+                <button
+                  className="primary action"
+                  disabled={
+                    loading || update.updating || (!target && !useAirPlay)
+                  }
+                  onClick={() => {
+                    if (target) void cast(target);
+                    else if (isAirPlayConnected()) void cast(AIRPLAY);
+                    else showAirPlayMenu();
+                  }}
+                >
+                  <Icon name={useAirPlay ? 'airplay' : 'tv'} />
+                  {t('cast')}
+                </button>
+                {media.duration > 0 && (
+                  <>
+                    <p className="hint">{t('chooseStart')}</p>
+                    <SeekBar
+                      key={media.url}
+                      media={media}
+                      parts={download?.parts}
+                      value={position}
+                      duration={media.duration}
                       disabled={loading}
-                      onChange={track => chooseSubtitle(track, media.subtitles)}
-                      onAdd={() => void openSubtitle()}
+                      onCommit={async time => setPosition(time)}
                     />
-                  ) : (
-                    <Unavailable
-                      label={t('subtitles')}
-                      reason={t('notWith', { tool: KINDS[tool] })}
-                    />
-                  ))}
-              </div>
-            </>
-          )}
-          {preparation}
-          {!casting && downloadInfo}
-        </section>
-      )}
+                  </>
+                )}
+                <div className="options">
+                  {audioSelect}
+                  {tool &&
+                    media.mime.startsWith('video/') &&
+                    (tool === 'chromecast' ? (
+                      <SubtitleSelect
+                        subtitles={media.subtitles}
+                        value={subtitle}
+                        disabled={loading}
+                        onChange={track =>
+                          chooseSubtitle(track, media.subtitles)
+                        }
+                        onAdd={() => void openSubtitle()}
+                      />
+                    ) : (
+                      <Unavailable
+                        label={t('subtitles')}
+                        reason={t('notWith', { tool: KINDS[tool] })}
+                      />
+                    ))}
+                </div>
+              </>
+            )}
+            {!casting && downloadInfo}
+          </section>
+        )}
+      </div>
     </main>
   );
 }

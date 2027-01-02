@@ -167,12 +167,13 @@ pub fn probe(video: &Path) -> Probe {
 
 /// A small JPEG of `video` at `time`, or just before, which is faster. Where a file still
 /// arriving has a gap, FFmpeg complains and gives another frame: `strict` refuses it.
-pub fn thumbnail(video: &Path, time: f32, strict: bool) -> Option<Vec<u8>> {
+pub fn thumbnail(video: &Path, time: f32, width: u32, strict: bool) -> Option<Vec<u8>> {
     let output = tool("ffmpeg")?
         .args(["-nostdin", "-v", "error"])
         .args(["-noaccurate_seek", "-ss", &time.max(0.0).to_string(), "-i"])
         .arg(video)
-        .args(["-map", "0:V:0", "-frames:v", "1", "-vf", "scale=320:-2"])
+        .args(["-map", "0:V:0", "-frames:v", "1", "-vf"])
+        .arg(format!("scale={width}:-2"))
         .args(["-pix_fmt", "yuvj420p", "-q:v", "5", "-f", "mjpeg", "pipe:1"])
         .stdin(Stdio::null())
         .output()

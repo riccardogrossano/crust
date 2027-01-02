@@ -10,7 +10,7 @@ export default defineConfig({
     ...devices['Desktop Safari'],
     locale: 'it-IT',
     baseURL: 'http://localhost:4173',
-    viewport: { width: 720, height: 760 },
+    viewport: { width: 800, height: 820 },
   },
   webServer: {
     command: 'npx vite --port 4173 --strictPort',

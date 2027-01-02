@@ -35,7 +35,7 @@ interface RemoteProps {
   /** `time` is the last known position. */
   onEnd: (finished: boolean, time: number) => void;
   /** Called at every new position. */
-  onTime: (time: number) => void;
+  onTime: (time: number, duration: number) => void;
   onError: (error: unknown) => void;
 }
 
@@ -96,7 +96,7 @@ export function Remote({
           device.kind === 'dlna' &&
           !!status.duration &&
           status.time > status.duration - END_SECONDS;
-        if (status.time > 0) onTime(status.time);
+        if (status.time > 0) onTime(status.time, status.duration ?? 0);
         setPlayback(status);
       } catch (error) {
         if (!active) return;
@@ -177,6 +177,14 @@ export function Remote({
   });
 
   const notWithThis = t('notWith', { tool: KINDS[device.kind] });
+  const left =
+    playback && !playback.paused && !isImage && playback.duration
+      ? (playback.duration - playback.time) / (playback.speed ?? 1)
+      : 0;
+  const end = new Date(Date.now() + left * 1000).toLocaleTimeString(
+    currentLanguage(),
+    { hour: '2-digit', minute: '2-digit' },
+  );
   const playLabel = playback?.paused ? t('play') : t('pause');
   const muteLabel = playback?.muted ? t('unmute') : t('mute');
 
@@ -186,6 +194,7 @@ export function Remote({
         {!playback
           ? t('loading')
           : `${playback.paused && !isImage ? t('pausedOn') : t('playingOn')} ${deviceName(device)}`}
+        {left > 0 && `, ${t('endsAt', { time: end })}`}
       </p>
       <button
         className="stop"

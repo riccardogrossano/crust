@@ -73,16 +73,16 @@ fn takes_a_small_frame() {
         eprintln!("skipped: FFmpeg is not installed");
         return;
     };
-    let image = thumbnail(&video, 0.0, true).unwrap();
+    let image = thumbnail(&video, 0.0, 320, true).unwrap();
     assert!(image.starts_with(&[0xff, 0xd8]), "not a JPEG");
-    assert!(thumbnail(&dir.0.join("missing.mkv"), 1.0, false).is_none());
+    assert!(thumbnail(&dir.0.join("missing.mkv"), 1.0, 320, false).is_none());
 
     // With a gap where the frame is, as in a download.
     let mut bytes = std::fs::read(&video).unwrap();
     let middle = bytes.len() / 2;
     bytes[700..middle].fill(0);
     std::fs::write(&video, bytes).unwrap();
-    assert!(thumbnail(&video, 0.0, true).is_none());
+    assert!(thumbnail(&video, 0.0, 320, true).is_none());
 }
 
 #[test]
@@ -93,7 +93,7 @@ fn takes_a_frame_of_av1() {
         return;
     };
     assert!(ours.is_file());
-    let image = thumbnail(&media("av1.mkv"), 1.0, false).unwrap();
+    let image = thumbnail(&media("av1.mkv"), 1.0, 320, false).unwrap();
     assert!(image.starts_with(&[0xff, 0xd8]), "not a JPEG");
 }
 

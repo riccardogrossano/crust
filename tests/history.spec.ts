@@ -18,6 +18,12 @@ test('lists the files opened before, the last one first', async ({
   await app.button('b.mkv').click();
   await expect(app.current).toHaveText('b.mkv');
   await expect(app.rows).toHaveText(['b.mkv']);
+  // Still there, without what is in the queue: a click adds to it.
+  await expect(history(app)).toHaveText(['a.mp4']);
+  await app.button('a.mp4').click();
+  await expect(app.rows).toHaveText(['b.mkv', 'a.mp4']);
+  await expect(history(app)).toHaveCount(0);
+  await expect(app.current).toHaveText('b.mkv');
 });
 
 test('forgets the files that no longer exist', async ({ app, page }) => {

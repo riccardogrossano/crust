@@ -99,7 +99,8 @@ impl SharedFile {
         })
     }
 
-    /// A file of a torrent. FFmpeg can read what is inside only when it is complete.
+    /// A file of a torrent. What is inside is listed only when it is complete, but the duration is
+    /// usually at the beginning or at the end, which are already here.
     pub fn downloaded(download: Download) -> Result<Self, String> {
         if download.is_complete() {
             let file = Self::new(download.path.clone())?;
@@ -108,13 +109,19 @@ impl SharedFile {
                 ..file
             });
         }
+        let mime = mime_of(&download.path);
+        let duration = if mime.starts_with("video/") {
+            ffmpeg::probe(&download.path).duration
+        } else {
+            0.0
+        };
         Ok(Self {
             token: new_token(&download.path),
-            mime: mime_of(&download.path),
+            mime,
             path: download.path.clone(),
             subtitles: Vec::new(),
             audio: Vec::new(),
-            duration: 0.0,
+            duration,
             prepared: None,
             download: Some(download),
             partial: true,

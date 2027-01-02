@@ -5,7 +5,7 @@ import { getThumbnail } from './api';
 const FRAMES = 600;
 
 /** The address of a frame near `time`, if any. Keeps the last one until the next is ready. */
-export function useThumbnail(duration: number, time?: number) {
+export function useThumbnail(duration: number, time?: number, width = 320) {
   const [url, setUrl] = useState<string>();
   const cache = useRef(new Map<number, string>());
   const step = duration / FRAMES;
@@ -26,7 +26,9 @@ export function useThumbnail(duration: number, time?: number) {
     let active = true;
     // Only where the pointer slows down, not for every point it crosses.
     const timer = setTimeout(async () => {
-      const image = await getThumbnail(frame * step).catch(() => undefined);
+      const image = await getThumbnail(frame * step, width).catch(
+        () => undefined,
+      );
       if (!active) return;
       if (!image?.byteLength) return setUrl(undefined);
       const created = URL.createObjectURL(new Blob([image]));
@@ -37,7 +39,7 @@ export function useThumbnail(duration: number, time?: number) {
       active = false;
       clearTimeout(timer);
     };
-  }, [frame, step]);
+  }, [frame, step, width]);
 
   return url;
 }

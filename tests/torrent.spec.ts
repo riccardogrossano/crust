@@ -26,11 +26,14 @@ test('warns before the first torrent, until told not to', async ({
   await expect(link).toBeVisible();
   await page.reload();
   await app.button('Scegli i file').click();
-  await expect(app.options('Aggiungi')).toHaveText([
-    'Aggiungi',
-    'File…',
-    'Link magnet o torrent…',
-  ]);
+  await expect(app.options('Aggiungi')).toHaveText(['File', 'Torrent/Magnet']);
+  // The same choice twice: nothing stays selected.
+  await app.set({ files: ['/x/b.mkv'] });
+  await app.menu('Aggiungi').selectOption('files');
+  await expect(app.button('b.mkv')).toBeVisible();
+  await app.set({ files: ['/x/d.mp4'] });
+  await app.menu('Aggiungi').selectOption('files');
+  await expect(app.button('d.mp4')).toBeVisible();
   await app.menu('Aggiungi').selectOption('torrent');
   await expect(link).toBeVisible();
   await expect(dialog).not.toContainText('Usa solo file legali e sicuri');
@@ -60,6 +63,9 @@ test.describe('after the warning', () => {
     await expect(app.current).toHaveText('uno.mp4');
     await expect(spinner).toHaveCount(0);
     await expect(page.getByText('2,1 MB/s')).toBeVisible();
+    // A picture and the starting point, from the part that is already here.
+    await expect(page.locator('.screen img')).toBeVisible();
+    await expect(page.getByText('00:00 / 10:00')).toBeVisible();
     await expect(page.getByText('Stai ricevendo da: 12 utenti')).toBeVisible();
     // Only while casting.
     const whole = page.getByLabel('Scarica subito tutto il file');

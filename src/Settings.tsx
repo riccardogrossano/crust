@@ -4,6 +4,7 @@ import { Icon } from './Icon';
 import { chooseLanguage, languageChoice, LANGUAGES, t } from './language';
 import { useMenu } from './menu';
 import { Select } from './Select';
+import { chooseTheme, themeChoice, type Theme } from './theme';
 import type { Update } from './update';
 
 const AUTO = 'auto';
@@ -22,6 +23,7 @@ export function Settings({ update, blocked, onLanguage }: SettingsProps) {
   const [current, setCurrent] = useState('');
   const [check, setCheck] = useState<'checking' | 'done' | 'failed'>();
   const [changed, setChanged] = useState(false);
+  const [theme, setTheme] = useState(themeChoice);
   const [error, setError] = useState<string>();
   const { version, updating } = update;
 
@@ -103,6 +105,19 @@ export function Settings({ update, blocked, onLanguage }: SettingsProps) {
         {changed && navigator.userAgent.includes('Mac') && (
           <p className="hint">{t('macTextsLater')}</p>
         )}
+        <Select
+          label={t('theme')}
+          value={theme ?? AUTO}
+          onChange={value => {
+            const next = value === AUTO ? null : (value as Theme);
+            chooseTheme(next);
+            setTheme(next);
+          }}
+        >
+          <option value={AUTO}>{t('themeAutomatic')}</option>
+          <option value="light">{t('light')}</option>
+          <option value="dark">{t('dark')}</option>
+        </Select>
         <div className="version">
           <div>
             <h3>Crust {current}</h3>

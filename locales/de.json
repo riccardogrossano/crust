@@ -1,4 +1,9 @@
 {
+  "theme": "Erscheinungsbild",
+  "themeAutomatic": "Automatisch (wie der Computer)",
+  "light": "Hell",
+  "dark": "Dunkel",
+  "endsAt": "endet um {time}",
   "languageName": "Deutsch",
   "notPrepared": "nicht für vorbereitete Kopien",
   "openFirst": "zuerst eine Datei öffnen",
@@ -22,7 +27,7 @@
   "stopToChangeTv": "Beende die Übertragung, um den Fernseher zu wechseln",
   "lookingForTvs": "Fernseher werden gesucht…",
   "add": "Hinzufügen",
-  "addFiles": "Dateien…",
+  "files": "Dateien",
   "addTorrent": "Magnet-Link oder Torrent…",
   "close": "Schließen",
   "noTvHelp": "Wenn der Fernseher nicht erscheint, prüfe, ob er eingeschaltet und im selben Netzwerk ist und ob das System Crust den Zugriff auf das lokale Netzwerk erlaubt.",

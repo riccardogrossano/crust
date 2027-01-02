@@ -1,4 +1,9 @@
 {
+  "theme": "Appearance",
+  "themeAutomatic": "Automatic (as the computer)",
+  "light": "Light",
+  "dark": "Dark",
+  "endsAt": "ends at {time}",
   "languageName": "English",
   "notPrepared": "not for prepared copies",
   "openFirst": "open a file first",
@@ -22,7 +27,7 @@
   "stopToChangeTv": "Stop casting to change TV",
   "lookingForTvs": "Looking for TVs…",
   "add": "Add",
-  "addFiles": "Files…",
+  "files": "Files",
   "addTorrent": "Magnet link or torrent…",
   "close": "Close",
   "noTvHelp": "If the TV does not show up, check that it is on and on the same network, and that the system lets Crust use the local network.",

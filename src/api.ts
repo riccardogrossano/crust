@@ -111,8 +111,8 @@ export const prepareAudio = (
     onProgress: new Channel<number>(onProgress),
   });
 /** A JPEG, empty when there is none. */
-export const getThumbnail = (time: number) =>
-  invoke<ArrayBuffer>('thumbnail', { time });
+export const getThumbnail = (time: number, width: number) =>
+  invoke<ArrayBuffer>('thumbnail', { time, width });
 export const keepAwake = (on: boolean) => invoke<void>('keep_awake', { on });
 export const enablePlaybackMenu = (on: boolean) =>
   invoke<void>('enable_playback_menu', { on });

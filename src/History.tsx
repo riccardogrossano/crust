@@ -6,16 +6,19 @@ import { Icon } from './Icon';
 import { t } from './language';
 
 interface HistoryProps {
+  /** The queue, whose files are not repeated here. */
+  queue: string[];
   onOpen: (path: string) => void;
   onError: (error: unknown) => void;
 }
 
-export function History({ onOpen, onError }: HistoryProps) {
-  const [recents, setRecents] = useState<Recent[]>([]);
+export function History({ queue, onOpen, onError }: HistoryProps) {
+  const [all, setAll] = useState<Recent[]>([]);
+  const recents = all.filter(({ path }) => !queue.includes(path));
 
   useEffect(() => {
-    loadHistory().then(setRecents, onError);
-  }, [onError]);
+    loadHistory().then(setAll, onError);
+  }, [queue, onError]);
 
   if (!recents.length) return null;
 
@@ -27,7 +30,7 @@ export function History({ onOpen, onError }: HistoryProps) {
           className="quiet"
           onClick={() => {
             clearHistory();
-            setRecents([]);
+            setAll([]);
           }}
         >
           {t('clear')}
