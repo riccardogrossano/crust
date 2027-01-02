@@ -44,7 +44,7 @@ The TV downloads the file from your computer, so Crust must stay open. Closing i
 - **Audio language and speed:** change them while watching; playback resumes from the same point.
 - **Keyboard:** while casting, space to pause and the left and right arrows to skip 10 seconds. The same commands, and a few more, are in the *Playback* menu.
 - **Locked screen:** the computer does not go to sleep on its own while casting (Linux needs systemd). Closing the lid still interrupts playback.
-- **Torrents:** off until you turn them on in the settings. Open a magnet link or a `.torrent` file and watch a video while it downloads. See [Torrents](#torrents).
+- **Torrents:** open a magnet link or a `.torrent` file and watch a video while it downloads. See [Torrents](#torrents).
 - **Updates:** at startup Crust asks GitHub whether there is a newer version, and installs it only if you choose to. You can also check at any time from the menu, with *Help → Check for Updates*, or in the settings. Nothing else is sent.
 
 ## Torrents
@@ -53,8 +53,8 @@ The TV downloads the file from your computer, so Crust must stay open. Closing i
 
 - Everyone in the same torrent can see your IP address, as with any torrent app. Crust does not hide it.
 - Crust only downloads: it does not send the files to others and accepts no connections from them.
-- It downloads the file you open and lists only videos, music and photos. The files take up space on the disk and are deleted when Crust closes or no torrent is left in the queue. They do not appear in the recent files.
-- With few people sending the file, playback may stop to wait, above all after a jump. Embedded subtitles, audio language and frames come when the file is complete.
+- It lists only videos, music and photos, and downloads about 300 MB after the point you are watching. You can choose to download the whole file at once, while watching. The files take up space on the disk and are deleted when Crust closes or no torrent is left in the queue. They do not appear in the recent files.
+- With few people sending the file, playback may stop to wait, above all after a jump. Embedded subtitles and audio language come when the file is complete; the frames on the seek bar, where it has already been downloaded.
 
 ## What works with what
 

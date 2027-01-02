@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import type { MediaInfo } from './api';
+import type { MediaInfo, Part } from './api';
 import { Slider } from './Slider';
 import { useThumbnail } from './thumbnail';
 import { t } from './language';
 
+const MARGIN = 0.02;
+
 interface SeekBarProps {
   media: MediaInfo;
+  /** What is already on this computer, when not all of it. */
+  parts?: Part[];
   value: number;
   /** In seconds, as the TV reports it or as read from the file. */
   duration: number;
@@ -19,13 +23,26 @@ export const clock = (seconds: number) =>
 /** The position in the video, with the frame under the pointer above it. */
 export function SeekBar({
   media,
+  parts,
   value,
   duration,
   disabled,
   onCommit,
 }: SeekBarProps) {
   const [pointed, setPointed] = useState<number>();
-  const thumbnail = useThumbnail(media.duration, pointed);
+  // Time and bytes do not match exactly, hence the margin: Rust refuses the wrong frames.
+  const here =
+    !parts ||
+    (pointed !== undefined &&
+      parts.some(
+        ([start, end]) =>
+          pointed / duration > start - MARGIN &&
+          pointed / duration < end + MARGIN,
+      ));
+  const thumbnail = useThumbnail(
+    media.downloading ? duration : media.duration,
+    here ? pointed : undefined,
+  );
 
   return (
     <Slider
@@ -37,10 +54,11 @@ export function SeekBar({
       disabled={disabled}
       onCommit={onCommit}
       onPoint={setPointed}
+      parts={parts}
       bubble={
         pointed !== undefined && (
           <>
-            {thumbnail && <img src={thumbnail} alt="" />}
+            {here && thumbnail && <img src={thumbnail} alt="" />}
             {clock(pointed)}
           </>
         )

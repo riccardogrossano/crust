@@ -32,3 +32,20 @@ export function Select({
     </label>
   );
 }
+
+interface UnavailableProps {
+  label: string;
+  reason: string;
+}
+
+/** An option that stays in its place, so it is clear why it cannot be used. */
+export function Unavailable({ label, reason }: UnavailableProps) {
+  return (
+    <label className="select unavailable" title={reason}>
+      <span>{label}</span>
+      <select disabled>
+        <option>{reason}</option>
+      </select>
+    </label>
+  );
+}

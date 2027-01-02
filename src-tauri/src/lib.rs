@@ -66,7 +66,7 @@ impl MediaInfo {
             audio: file.audio.iter().map(|track| track.label()).collect(),
             prepared: file.prepared.as_ref().map(|(track, _)| *track),
             stereo: file.prepared.as_ref().is_some_and(|(_, copy)| copy.stereo),
-            downloading: file.downloading().is_some(),
+            downloading: file.partial,
         })
     }
 }
@@ -121,11 +121,16 @@ async fn share_file(
         .await
         .map_err(|e| e.to_string())??;
     let mut shared = shared.lock().unwrap();
-    // The same download, now complete: keeps the subtitles the user added in the meantime.
-    if let Some(old) = shared.take_if(|old| old.download.is_some() && old.path == file.path)
-        && old.duration == 0.0
+    // The same download, now complete. A TV may be playing it: the address stays the same, and so
+    // do the positions of the subtitles it already knows.
+    if let Some(old) = shared.as_ref()
+        && old.partial
+        && !file.partial
+        && old.path == file.path
     {
-        file.subtitles.extend(old.subtitles);
+        file.token = old.token.clone();
+        let found = std::mem::replace(&mut file.subtitles, old.subtitles.clone());
+        file.subtitles.extend(found);
     }
     let info = MediaInfo::new(&file, port.0)?;
     *shared = Some(file);
@@ -201,7 +206,8 @@ async fn prepare_audio(
 #[tauri::command(async)]
 fn thumbnail(time: f32, shared: State<Shared>) -> Response {
     let file = shared.lock().unwrap().clone();
-    let image = file.and_then(|file| ffmpeg::thumbnail(&file.path, time));
+    let image =
+        file.and_then(|file| ffmpeg::thumbnail(&file.path, time, file.downloading().is_some()));
     Response::new(image.unwrap_or_default())
 }
 
@@ -341,7 +347,9 @@ pub fn run() {
             devices,
             share_file,
             torrent::list_torrent,
+            torrent::set_whole_torrent,
             torrent::torrent_progress,
+            torrent::torrent_senders,
             torrent::close_torrents,
             missing_files,
             add_subtitle,

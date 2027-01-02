@@ -4,6 +4,7 @@
   --raised: #322a26;
   --raised-hover: #40362f;
   --line: #4a3f38;
+  --ready: #93857b; /* already downloaded, on the seek bar */
   --text: #f6f0ec;
   --muted: #b9aba2;
   --accent: #f27a45;
@@ -81,7 +82,13 @@ header > .select {
   flex: 0 1 280px;
 }
 
-/* The menu is alone in the bar: its label is for screen readers. */
+/* The one to add files. */
+header > .select ~ .select {
+  flex: none;
+  width: 148px;
+}
+
+/* The menus are alone in the bar: their labels are for screen readers. */
 header > .select span {
   position: absolute;
   width: 1px;
@@ -208,6 +215,12 @@ button.primary:hover:enabled {
   opacity: 0.45;
 }
 
+.unavailable select {
+  padding: 0 8px 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
 .select .icon {
   position: absolute;
   right: 12px;
@@ -274,14 +287,7 @@ dialog .version {
   border-top: 1px solid var(--line);
 }
 
-dialog .setting {
-  display: grid;
-  gap: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-}
-
-dialog .setting label {
+.check {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -302,7 +308,7 @@ dialog .hint + .hint {
   gap: 6px;
 }
 
-.torrent input {
+.torrent form input {
   min-height: 44px;
   padding: 0 12px;
   border: 1px solid var(--line);
@@ -430,6 +436,39 @@ dialog .close {
   white-space: nowrap;
 }
 
+.queue .open .spinner {
+  flex: none;
+}
+
+.queue .spinner + small {
+  margin-left: 0;
+}
+
+.finding {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.finding .spinner {
+  flex: none;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--line);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: spin 800ms linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 .queue strong {
   flex: none;
   margin-left: auto;
@@ -516,8 +555,40 @@ dialog .close {
 .player > .slider,
 .player > .transport,
 .player > .options,
-.player > .notice {
+.player > .notice,
+.player > .download {
   grid-column: 1 / -1;
+}
+
+.download {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  white-space: nowrap;
+  min-height: 24px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.download .check {
+  color: var(--text);
+}
+
+.download span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.download .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.download .check {
+  margin-right: auto;
 }
 
 .screen {
@@ -687,11 +758,13 @@ progress::-webkit-progress-value {
 .slider input::-webkit-slider-runnable-track {
   height: 4px;
   border-radius: 2px;
-  background: linear-gradient(
-    to right,
-    var(--accent) var(--fill),
-    var(--line) var(--fill)
-  );
+  background:
+    linear-gradient(
+      to right,
+      var(--accent) var(--fill),
+      transparent var(--fill)
+    ),
+    var(--parts), var(--line);
 }
 
 .slider input::-webkit-slider-thumb {

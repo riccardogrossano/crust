@@ -15,13 +15,16 @@ test('prefers Chromecast', async ({ app }) => {
 test('uses and remembers the chosen device', async ({ app, page }) => {
   await app.open();
   await app.menu(TARGET).selectOption('dlna');
-  // Chromecast only.
-  await expect(app.menu('Sottotitoli')).toHaveCount(0);
+  // Chromecast only: still there, with the reason.
+  await expect(app.menu('Sottotitoli')).toBeDisabled();
+  await expect(app.options('Sottotitoli')).toHaveText(['non con DLNA']);
   await app.setStatus({ speed: null });
   await app.cast();
   expect(await app.calls()).toEqual(['cast_load dlna subtitle=null start=0']);
   await expect(page.getByText('In riproduzione su TV via DLNA')).toBeVisible();
-  await expect(app.menu('Velocità')).toHaveCount(0);
+  await expect(app.menu('Velocità')).toBeDisabled();
+  await expect(app.options('Velocità')).toHaveText(['non con DLNA']);
+  await expect(app.options('Sottotitoli')).toHaveText(['non con DLNA']);
   await page.reload();
   await expect(app.menu(TARGET)).toHaveValue('dlna');
 });

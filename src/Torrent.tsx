@@ -2,8 +2,11 @@ import { open as chooseFile } from '@tauri-apps/plugin-dialog';
 import { useEffect, useRef, useState } from 'react';
 import {
   getDownload,
+  getSenders,
   listTorrent,
+  setWholeTorrent,
   type Download,
+  type MediaInfo,
   type TorrentFile,
 } from './api';
 import { fileName, fileType, isSupported } from './files';
@@ -16,14 +19,7 @@ const size = (bytes: number) => {
   return `${value.toLocaleString(currentLanguage(), { maximumFractionDigits: 1 })} ${unit}`;
 };
 
-export function TorrentWarning() {
-  return (
-    <>
-      <p className="hint">{t('torrentWarning')}</p>
-      <p className="hint">{t('torrentPrivacy')}</p>
-    </>
-  );
-}
+const WARNED_KEY = 'torrentWarning';
 
 interface TorrentProps {
   /** A `.torrent` file dropped on the window, to be opened at once. */
@@ -37,6 +33,10 @@ export function Torrent({ dropped, onClose, onOpen }: TorrentProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [link, setLink] = useState('');
   const [files, setFiles] = useState<TorrentFile[]>();
+  const [warned, setWarned] = useState(
+    () => localStorage.getItem(WARNED_KEY) === 'yes',
+  );
+  const [silence, setSilence] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -55,10 +55,12 @@ export function Torrent({ dropped, onClose, onOpen }: TorrentProps) {
     }
   };
 
+  useEffect(() => dialog.current?.showModal(), []);
+
+  // Nothing reaches the network before the warning.
   useEffect(() => {
-    dialog.current?.showModal();
-    if (dropped) void find(dropped);
-  }, [dropped]);
+    if (warned && dropped) void find(dropped);
+  }, [warned, dropped]);
 
   const choose = async () => {
     try {
@@ -75,6 +77,39 @@ export function Torrent({ dropped, onClose, onOpen }: TorrentProps) {
     onOpen(paths);
     dialog.current?.close();
   };
+
+  const accept = () => {
+    if (silence) localStorage.setItem(WARNED_KEY, 'yes');
+    setWarned(true);
+  };
+
+  if (!warned)
+    return (
+      <dialog
+        ref={dialog}
+        className="torrent"
+        aria-labelledby="torrent"
+        onClose={onClose}
+      >
+        <h2 id="torrent">{t('openTorrent')}</h2>
+        <p>{t('torrentWarning')}</p>
+        <p>{t('torrentPrivacy')}</p>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={silence}
+            onChange={event => setSilence(event.target.checked)}
+          />
+          {t('dontAskAgain')}
+        </label>
+        <div className="row">
+          <button onClick={() => dialog.current?.close()}>{t('cancel')}</button>
+          <button className="primary" onClick={accept}>
+            {t('continue')}
+          </button>
+        </div>
+      </dialog>
+    );
 
   return (
     <dialog
@@ -103,9 +138,6 @@ export function Torrent({ dropped, onClose, onOpen }: TorrentProps) {
             void find(link);
           }}
         >
-          <div>
-            <TorrentWarning />
-          </div>
           <label>
             {t('magnetLink')}
             <input
@@ -131,7 +163,8 @@ export function Torrent({ dropped, onClose, onOpen }: TorrentProps) {
         </form>
       )}
       {busy && (
-        <p className="hint" role="status">
+        <p className="hint finding" role="status">
+          <span className="spinner" />
           {t('findingFiles')}
         </p>
       )}
@@ -148,48 +181,123 @@ export function Torrent({ dropped, onClose, onOpen }: TorrentProps) {
   );
 }
 
-interface DownloadStatusProps {
-  onComplete: () => void;
-}
-
-/** How far the download of the open file is. */
-export function DownloadStatus({ onComplete }: DownloadStatusProps) {
+/**
+ * Follows the download of the open file, if it is still arriving. `onComplete` is called once the file is complete, and the app is not busy.
+ */
+export function useDownload(
+  media: MediaInfo | undefined,
+  busy: boolean,
+  onComplete: () => void,
+) {
   const [download, setDownload] = useState<Download>();
+  const url = media?.downloading ? media.url : undefined;
 
   useEffect(() => {
+    if (!url) return;
+    let active = true;
     const refresh = () =>
       void getDownload().then(
-        next => setDownload(next ?? undefined),
+        next => active && setDownload(next ?? undefined),
         console.warn,
       );
     refresh();
     const timer = setInterval(refresh, 1000);
-    return () => clearInterval(timer);
-  }, []);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      setDownload(undefined);
+    };
+  }, [url]);
 
-  const complete = !!download && download.done >= 1;
+  const ready = !busy && !!download && download.done >= 1;
   const latest = useRef(onComplete);
   useEffect(() => {
     latest.current = onComplete;
   });
   useEffect(() => {
-    if (complete) latest.current();
-  }, [complete]);
+    if (ready) latest.current();
+  }, [ready]);
 
-  if (!download || complete) return null;
+  return download;
+}
+
+const receivingFrom = (count: number) =>
+  count === 1
+    ? t('receivingFromOne')
+    : t('receivingFrom', { count: String(count) });
+
+/** Next to the title of a file whose first part is on its way. */
+export function Starting({ path }: { path: string }) {
+  const [senders, setSenders] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    const refresh = () =>
+      void getSenders(path).then(
+        count => active && setSenders(count),
+        console.warn,
+      );
+    refresh();
+    const timer = setInterval(refresh, 1000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [path]);
+
   return (
-    <div className="notice">
-      <label htmlFor="download">{t('downloadProgress')}</label>
-      <progress
-        id="download"
-        value={download.done}
-        title={t('downloadLimits')}
+    <>
+      <span
+        className="spinner"
+        role="status"
+        aria-label={t('torrentStarting')}
+        title={t('torrentStarting')}
       />
-      <span className="percent">{Math.floor(download.done * 100)}%</span>
-      <span>
-        {size(download.speed)}/s ·{' '}
-        {t('peers', { count: String(download.peers) })}
+      <small>{receivingFrom(senders)}</small>
+    </>
+  );
+}
+
+export function DownloadSpeed({ download }: { download: Download }) {
+  return (
+    <>
+      <span title={t('downloadSpeed')}>
+        <Icon name="download" />
+        {size(download.speed)}/s
       </span>
-    </div>
+      <span>
+        <Icon name="users" />
+        {receivingFrom(download.senders)}
+      </span>
+    </>
+  );
+}
+
+interface WholeFileProps {
+  path: string;
+  value: boolean;
+  onError: (error: unknown) => void;
+}
+
+/** Without it, only what is about to be watched is downloaded. */
+export function WholeFile({ path, value, onError }: WholeFileProps) {
+  const [wanted, setWanted] = useState<boolean>();
+
+  return (
+    <label className="check" title={t('wholeFileHint')}>
+      <input
+        type="checkbox"
+        checked={wanted ?? value}
+        onChange={event => {
+          const whole = event.target.checked;
+          setWanted(whole);
+          setWholeTorrent(path, whole).catch(e => {
+            setWanted(undefined);
+            onError(e);
+          });
+        }}
+      />
+      {t('wholeFile')}
+    </label>
   );
 }

@@ -1,10 +1,13 @@
 import { fileName, fileType } from './files';
 import { Icon } from './Icon';
 import { t } from './language';
+import { Starting } from './Torrent';
 
 interface QueueProps {
   files: string[];
   current?: string;
+  /** The one being made ready, if it takes long. */
+  starting?: string;
   casting: boolean;
   disabled: boolean;
   onOpen: (path: string) => void;
@@ -14,6 +17,7 @@ interface QueueProps {
 export function Queue({
   files,
   current,
+  starting,
   casting,
   disabled,
   onOpen,
@@ -40,6 +44,7 @@ export function Queue({
             >
               <Icon name={fileType(path)} />
               <span>{name}</span>
+              {path === starting && <Starting path={path} />}
               {active && casting && <strong>{t('onAir')}</strong>}
             </button>
             <div className="actions">

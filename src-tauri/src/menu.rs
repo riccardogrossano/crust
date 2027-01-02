@@ -104,8 +104,14 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                 app,
                 t("menuEdit"),
                 true,
+                // Without these items macOS ignores their keys in text fields.
                 &[
+                    &PredefinedMenuItem::undo(app, Some(t("menuUndo")))?,
+                    &PredefinedMenuItem::redo(app, Some(t("menuRedo")))?,
+                    &separator()?,
+                    &PredefinedMenuItem::cut(app, Some(t("menuCut")))?,
                     &PredefinedMenuItem::copy(app, Some(t("menuCopy")))?,
+                    &PredefinedMenuItem::paste(app, Some(t("menuPaste")))?,
                     &PredefinedMenuItem::select_all(app, Some(t("menuSelectAll")))?,
                 ],
             )?,

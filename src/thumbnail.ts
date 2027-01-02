@@ -27,7 +27,8 @@ export function useThumbnail(duration: number, time?: number) {
     // Only where the pointer slows down, not for every point it crosses.
     const timer = setTimeout(async () => {
       const image = await getThumbnail(frame * step).catch(() => undefined);
-      if (!active || !image?.byteLength) return;
+      if (!active) return;
+      if (!image?.byteLength) return setUrl(undefined);
       const created = URL.createObjectURL(new Blob([image]));
       cache.current.set(frame, created);
       setUrl(created);

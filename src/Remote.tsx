@@ -3,14 +3,16 @@ import {
   castControl,
   castStatus,
   deviceName,
+  KINDS,
   type Action,
   type Device,
   type MediaInfo,
+  type Part,
   type Playback,
 } from './api';
 import { Icon } from './Icon';
 import { useMenu } from './menu';
-import { Select } from './Select';
+import { Select, Unavailable } from './Select';
 import { SeekBar } from './SeekBar';
 import { Slider } from './Slider';
 import { SubtitleSelect } from './SubtitleSelect';
@@ -19,9 +21,14 @@ import { currentLanguage, t } from './language';
 interface RemoteProps {
   device: Device;
   media: MediaInfo;
+  parts?: Part[];
   subtitle: number | null;
   onSubtitle: (subtitle: number | null) => void;
+  /** Needed to change subtitles the TV does not know yet. */
+  onResend?: (subtitle: number | null) => void;
   audio: ReactNode;
+  /** Shown above the position. */
+  info: ReactNode;
   onSpeedIgnored: (speed: number) => void;
   onPrevious?: () => void;
   onNext?: () => void;
@@ -40,9 +47,12 @@ const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 export function Remote({
   device,
   media,
+  parts,
   subtitle,
   onSubtitle,
+  onResend,
   audio,
+  info,
   onSpeedIgnored,
   onPrevious,
   onNext,
@@ -166,6 +176,7 @@ export function Remote({
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  const notWithThis = t('notWith', { tool: KINDS[device.kind] });
   const playLabel = playback?.paused ? t('play') : t('pause');
   const muteLabel = playback?.muted ? t('unmute') : t('mute');
 
@@ -184,9 +195,11 @@ export function Remote({
         <Icon name="stop" />
         {t('stop')}
       </button>
+      {info}
       {playback && !isImage && playback.duration && (
         <SeekBar
           media={media}
+          parts={parts}
           value={playback.time}
           duration={playback.duration}
           disabled={busy}
@@ -280,10 +293,24 @@ export function Remote({
               subtitles={media.subtitles}
               value={subtitle}
               disabled={busy}
-              onChange={chosen => void send({ subtitle: chosen })}
+              onChange={chosen =>
+                onResend ? onResend(chosen) : void send({ subtitle: chosen })
+              }
             />
           )}
-          {playback.speed !== null && (
+          {media.mime.startsWith('video/') &&
+            (device.kind !== 'chromecast' ||
+              (media.downloading && !media.subtitles.length)) && (
+              <Unavailable
+                label={t('subtitles')}
+                reason={
+                  device.kind === 'chromecast' ? t('whenComplete') : notWithThis
+                }
+              />
+            )}
+          {playback.speed === null ? (
+            <Unavailable label={t('speed')} reason={notWithThis} />
+          ) : (
             <Select
               label={t('speed')}
               value={String(playback.speed)}

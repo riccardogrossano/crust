@@ -41,6 +41,7 @@ interface FakeTv {
 interface Arguments {
   path: string;
   source: string;
+  whole: boolean;
   paths: string[];
   options: { multiple?: boolean };
   device: { kind: string };
@@ -123,8 +124,15 @@ function install() {
       url: `/tests/media/${sample}?${name}`,
       duration: kind.startsWith('video/') && !downloading ? 600 : 0,
       subtitles:
-        name === 'a.mp4' ? ['en', 'it'] : /mkv$/.test(name) ? ['it'] : [],
-      audio: /mkv$/.test(name) ? ['ita · AC3 5.1', 'eng · AC3 5.1'] : [],
+        name === 'a.mp4'
+          ? ['en', 'it']
+          : /mkv$/.test(name) && !downloading
+            ? ['it']
+            : [],
+      audio:
+        /mkv$/.test(name) && !downloading
+          ? ['ita · AC3 5.1', 'eng · AC3 5.1']
+          : [],
       prepared: null,
       stereo: false,
       downloading,
@@ -175,6 +183,7 @@ function install() {
       a.device?.kind,
       a.path,
       a.source,
+      command === 'set_whole_torrent' && `whole=${a.whole}`,
       a.action && JSON.stringify(a.action),
       command === 'cast_load' && `subtitle=${a.subtitle} start=${a.start}`,
       command === 'prepare_audio' && `track=${a.track} stereo=${a.stereo}`,
@@ -213,6 +222,8 @@ function install() {
         return '1.2.3';
       case 'torrent_progress':
         return tv.download;
+      case 'torrent_senders':
+        return 3;
       case 'devices':
         return tv.devices;
       case 'cast_status':
@@ -232,14 +243,28 @@ function install() {
       case 'plugin:dialog|open':
         return a.options.multiple ? tv.files : '/x/altro.srt';
       case 'share_file':
+        if (a.path.startsWith('torrent:') && tv.download!.done < 1)
+          await new Promise(resolve => setTimeout(resolve, 400));
         return (open = mediaInfo(a.path));
       case 'list_torrent':
         if (!a.source.includes('btih')) throw 'Link non valido';
-        tv.download = { done: 0.25, speed: 2_100_000, peers: 12 };
+        tv.download = {
+          done: 0.25,
+          speed: 2_100_000,
+          senders: 12,
+          whole: false,
+          parts: [
+            [0, 0.3],
+            [0.6, 0.7],
+          ],
+        };
         return ['1/uno.mp4', '2/due.mkv', '3/virus.exe'].map(name => ({
           path: `torrent:abc/${name}`,
           size: 1_500_000_000,
         }));
+      case 'set_whole_torrent':
+        if (tv.download) tv.download.whole = a.whole;
+        return null;
       case 'close_torrents':
         tv.download = null;
         return null;

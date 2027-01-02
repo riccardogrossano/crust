@@ -44,7 +44,7 @@ La TV scarica il file dal computer, quindi Crust deve restare aperta. Quando la 
 - **Lingua dell'audio e velocità:** si cambiano durante la visione, che riprende dallo stesso punto.
 - **Tastiera:** durante la trasmissione, spazio per la pausa e frecce sinistra e destra per saltare di 10 secondi. Gli stessi comandi, e qualcuno in più, sono nel menu *Riproduzione*.
 - **Schermo bloccato:** il computer non va in stop da solo mentre trasmette (su Linux serve systemd). Chiudere il coperchio interrompe comunque la trasmissione.
-- **Torrent:** spenti finché non li attivi nelle impostazioni. Apri un link magnet o un file `.torrent` e guarda un video mentre si scarica. Vedi [Torrent](#torrent).
+- **Torrent:** apri un link magnet o un file `.torrent` e guarda un video mentre si scarica. Vedi [Torrent](#torrent).
 - **Aggiornamenti:** all'avvio Crust chiede a GitHub se c'è una versione più recente, e la installa solo se lo scegli. Puoi controllare anche in qualsiasi momento dal menu *Aiuto → Controlla aggiornamenti* o dalle impostazioni. Non invia altro.
 
 ## Torrent
@@ -53,8 +53,8 @@ La TV scarica il file dal computer, quindi Crust deve restare aperta. Quando la 
 
 - Chi partecipa allo stesso torrent vede il tuo indirizzo IP, come con qualsiasi app per torrent. Crust non lo nasconde.
 - Crust scarica soltanto: non invia i file agli altri e non accetta connessioni da loro.
-- Scarica il file che apri ed elenca solo video, musica e foto. I file occupano spazio sul disco e vengono cancellati quando chiudi Crust o quando nella coda non ci sono più torrent. Non compaiono tra i file recenti.
-- Se pochi utenti inviano il file, la riproduzione può fermarsi ad aspettare, soprattutto dopo un salto. Sottotitoli incorporati, lingua dell'audio e fotogrammi arrivano a file completo.
+- Elenca solo video, musica e foto, e scarica circa 300 MB oltre il punto che guardi. Puoi scegliere di scaricare subito tutto il file, mentre guardi. I file occupano spazio sul disco e vengono cancellati quando chiudi Crust o quando nella coda non ci sono più torrent. Non compaiono tra i file recenti.
+- Se pochi utenti inviano il file, la riproduzione può fermarsi ad aspettare, soprattutto dopo un salto. Sottotitoli incorporati e lingua dell'audio arrivano a file completo; i fotogrammi sulla barra, nei punti già scaricati.
 
 ## Cosa funziona con cosa
 

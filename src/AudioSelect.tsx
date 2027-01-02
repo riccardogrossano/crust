@@ -1,5 +1,6 @@
 import type { MediaInfo } from './api';
-import { Select } from './Select';
+import { t } from './language';
+import { Select, Unavailable } from './Select';
 import { subtitleName } from './subtitles';
 
 interface AudioSelectProps {
@@ -10,6 +11,8 @@ interface AudioSelectProps {
 
 /** Any track but the first needs a prepared copy: Chromecast cannot switch by itself. */
 export function AudioSelect({ media, disabled, onChange }: AudioSelectProps) {
+  if (media.downloading && media.mime.startsWith('video/'))
+    return <Unavailable label="Audio" reason={t('whenComplete')} />;
   if (media.audio.length < 2) return null;
   return (
     <Select

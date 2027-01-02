@@ -40,6 +40,8 @@ pub struct SharedFile {
     pub prepared: Option<(usize, Arc<Prepared>)>,
     /// Where the file comes from, when it is not the user's.
     pub download: Option<Download>,
+    /// Opened before it was complete, so what is inside is not listed here.
+    pub partial: bool,
 }
 
 #[derive(Clone)]
@@ -93,6 +95,7 @@ impl SharedFile {
             duration: probe.duration,
             prepared: None,
             download: None,
+            partial: false,
         })
     }
 
@@ -114,6 +117,7 @@ impl SharedFile {
             duration: 0.0,
             prepared: None,
             download: Some(download),
+            partial: true,
         })
     }
 

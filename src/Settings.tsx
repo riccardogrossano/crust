@@ -4,7 +4,6 @@ import { Icon } from './Icon';
 import { chooseLanguage, languageChoice, LANGUAGES, t } from './language';
 import { useMenu } from './menu';
 import { Select } from './Select';
-import { TorrentWarning } from './Torrent';
 import type { Update } from './update';
 
 const AUTO = 'auto';
@@ -13,21 +12,12 @@ interface SettingsProps {
   update: Update;
   /** Why it cannot be installed now, if so. */
   blocked?: string;
-  /** Whether the user wants to open torrents. */
-  torrents: boolean;
-  onTorrents: (on: boolean) => void;
   /** The whole page must render again. */
   onLanguage: () => void;
 }
 
 /** The button in the bar and its window, which the native menu opens too. */
-export function Settings({
-  update,
-  blocked,
-  torrents,
-  onTorrents,
-  onLanguage,
-}: SettingsProps) {
+export function Settings({ update, blocked, onLanguage }: SettingsProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [current, setCurrent] = useState('');
   const [check, setCheck] = useState<'checking' | 'done' | 'failed'>();
@@ -113,20 +103,6 @@ export function Settings({
         {changed && navigator.userAgent.includes('Mac') && (
           <p className="hint">{t('macTextsLater')}</p>
         )}
-        <div className="setting">
-          <label>
-            <input
-              type="checkbox"
-              checked={torrents}
-              aria-describedby="torrents"
-              onChange={event => onTorrents(event.target.checked)}
-            />
-            {t('useTorrents')}
-          </label>
-          <div id="torrents">
-            <TorrentWarning />
-          </div>
-        </div>
         <div className="version">
           <div>
             <h3>Crust {current}</h3>

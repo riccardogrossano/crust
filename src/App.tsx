@@ -35,10 +35,10 @@ import { Queue } from './Queue';
 import { Remote } from './Remote';
 import { SeekBar } from './SeekBar';
 import { Screen } from './Screen';
-import { Select } from './Select';
+import { Select, Unavailable } from './Select';
 import { Settings } from './Settings';
 import { SubtitleSelect } from './SubtitleSelect';
-import { DownloadStatus, Torrent } from './Torrent';
+import { DownloadSpeed, Torrent, useDownload, WholeFile } from './Torrent';
 import { useUpdate } from './update';
 import { UpdateNotice } from './UpdateNotice';
 import {
@@ -54,7 +54,6 @@ import { t } from './language';
 const AUTO = 'auto';
 const TARGET_KEY = 'target';
 const TARGET_NAME_KEY = 'targetName';
-const TORRENTS_KEY = 'torrents';
 
 /** Why AirPlay cannot take a file, if so. */
 const airPlayFormatProblem = (media: MediaInfo) => {
@@ -95,17 +94,16 @@ export function App() {
   /** The speed the TV ignored, while asking whether to prepare a copy. */
   const [wantedSpeed, setWantedSpeed] = useState<number>();
   // Preparing takes long: what was on when it started may have changed.
-  const latest = useRef({ casting, subtitle });
+  const latest = useRef({ casting, subtitle, current });
   useEffect(() => {
-    latest.current = { casting, subtitle };
+    latest.current = { casting, subtitle, current };
   });
-  const [torrents, setTorrents] = useState(
-    () => localStorage.getItem(TORRENTS_KEY) === 'on',
-  );
   /** The open window for torrents, with the file dropped on the app, if any. */
   const [torrent, setTorrent] = useState<{ dropped?: string }>();
-  /** Waiting for the first part of a torrent. */
-  const [starting, setStarting] = useState(false);
+  /** The torrent whose first part is on its way. */
+  const [starting, setStarting] = useState<string>();
+  /** The TV got the file before its subtitles were known. */
+  const [unsent, setUnsent] = useState(false);
   const [dropping, setDropping] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -142,8 +140,8 @@ export function App() {
 
   /** Shares one file of the queue, the only one the LAN can reach. */
   const openFile = useCallback(async (path: string) => {
-    setStarting(isTorrent(path));
-    const shared = await shareFile(path).finally(() => setStarting(false));
+    if (isTorrent(path)) setStarting(path);
+    const shared = await shareFile(path).finally(() => setStarting(undefined));
     // Torrents are deleted in the end, so they leave no trace in the history.
     const start = isTorrent(path) ? 0 : remember(path);
     const match = shared.subtitles.indexOf(subtitleLabel.current ?? '?');
@@ -189,6 +187,7 @@ export function App() {
           opened ? opened.track : subtitle,
           opened ? opened.start : position,
         );
+        setUnsent(false);
       } catch (e) {
         showError(e);
         setCasting(undefined);
@@ -274,8 +273,7 @@ export function App() {
     (paths: string[]) => {
       setError(undefined);
       const dropped = paths.find(path => /\.torrent$/i.test(path));
-      if (dropped)
-        return torrents ? setTorrent({ dropped }) : setError(t('torrentsOff'));
+      if (dropped) return setTorrent({ dropped });
       const added = paths.filter(
         path => isSupported(path) && !files.includes(path),
       );
@@ -285,7 +283,7 @@ export function App() {
       setFiles([...files, ...added]);
       if (!current && !loading) void preview(added[0]);
     },
-    [files, current, loading, preview, torrents],
+    [files, current, loading, preview],
   );
 
   useEffect(() => {
@@ -312,14 +310,36 @@ export function App() {
 
   /** What is inside the file can be read only now. */
   const completeDownload = async () => {
-    if (casting || loading || !current) return;
-    await preview(current);
-    setPosition(position);
+    if (!current) return;
+    try {
+      const shared = await shareFile(current);
+      if (latest.current.current !== current) return;
+      setMedia(shared);
+      if (latest.current.casting) return setUnsent(true);
+      const match = shared.subtitles.indexOf(subtitleLabel.current ?? '?');
+      if (latest.current.subtitle === null && match >= 0) setSubtitle(match);
+    } catch (e) {
+      showError(e);
+    }
   };
 
-  const chooseTorrents = (on: boolean) => {
-    setTorrents(on);
-    localStorage.setItem(TORRENTS_KEY, on ? 'on' : 'off');
+  const download = useDownload(media, loading, () => void completeDownload());
+
+  /** Sends the file again from the same point, this time with its subtitles. */
+  const resend = async (track: number | null) => {
+    if (!casting || !media) return;
+    setLoading(true);
+    try {
+      const start = (await castStatus(casting))?.time ?? 0;
+      await castLoad(casting, media, track, start);
+      chooseSubtitle(track, media.subtitles);
+      setUnsent(false);
+    } catch (e) {
+      showError(e);
+      setCasting(undefined);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const chooseTarget = (id: string) => {
@@ -367,6 +387,7 @@ export function App() {
       try {
         const start = (await castStatus(device))?.time ?? 0;
         await castLoad(device, prepared, active, start);
+        setUnsent(false);
         if (speed) await castControl(device, { speed });
       } catch (e) {
         setCasting(undefined);
@@ -405,6 +426,7 @@ export function App() {
   };
 
   const target = useAirPlay || missing ? undefined : (chosen ?? automatic);
+  const tool = useAirPlay ? 'airplay' : target?.kind;
   const automaticLabel = automatic
     ? `${automatic.name} (auto: ${KINDS[automatic.kind]})`
     : airPlay && 'AirPlay (auto)';
@@ -415,6 +437,20 @@ export function App() {
       disabled={loading || progress !== undefined}
       onChange={chooseAudio}
     />
+  );
+
+  const downloadInfo = current && download && download.done < 1 && (
+    <div className="download">
+      {casting && (
+        <WholeFile
+          key={current}
+          path={current}
+          value={download.whole}
+          onError={showError}
+        />
+      )}
+      <DownloadSpeed download={download} />
+    </div>
   );
 
   const preparation =
@@ -479,26 +515,23 @@ export function App() {
           {deviceOptions('dlna')}
         </Select>
         {files.length > 0 && (
-          <button onClick={() => void chooseFiles()}>
-            <Icon name="plus" />
-            {t('add')}
-          </button>
-        )}
-        {torrents && (
-          <button
-            className="round quiet"
-            aria-label={t('openTorrent')}
-            title={t('openTorrent')}
-            onClick={() => setTorrent({})}
+          <Select
+            label={t('add')}
+            value=""
+            onChange={chosen =>
+              chosen === 'torrent' ? setTorrent({}) : void chooseFiles()
+            }
           >
-            <Icon name="magnet" />
-          </button>
+            <option value="" disabled>
+              {t('add')}
+            </option>
+            <option value="files">{t('addFiles')}</option>
+            <option value="torrent">{t('addTorrent')}</option>
+          </Select>
         )}
         <Settings
           update={update}
           blocked={updateBlocked}
-          torrents={torrents}
-          onTorrents={chooseTorrents}
           onLanguage={renderAgain}
         />
       </header>
@@ -520,18 +553,13 @@ export function App() {
 
       <UpdateNotice update={update} blocked={updateBlocked} />
 
-      {starting && (
-        <p className="notice" role="status">
-          {t('torrentStarting')}
-        </p>
-      )}
-
       {!automaticLabel && <p className="hint">{t('noTvHelp')}</p>}
 
       {files.length ? (
         <Queue
           files={files}
           current={current}
+          starting={starting}
           casting={!!casting}
           disabled={loading}
           onOpen={openFromQueue}
@@ -545,6 +573,7 @@ export function App() {
             <button className="primary" onClick={() => void chooseFiles()}>
               {t('chooseFiles')}
             </button>
+            <button onClick={() => setTorrent({})}>{t('addTorrent')}</button>
           </section>
           <History onOpen={path => addFiles([path])} onError={showError} />
         </>
@@ -563,8 +592,11 @@ export function App() {
             <Remote
               device={casting}
               media={media}
+              parts={download?.parts}
               subtitle={subtitle}
+              onResend={unsent ? track => void resend(track) : undefined}
               onSubtitle={track => chooseSubtitle(track, media.subtitles)}
+              info={downloadInfo}
               audio={casting.kind !== 'airplay' && audioSelect}
               onSpeedIgnored={offerSpeed}
               onPrevious={
@@ -607,8 +639,9 @@ export function App() {
               )}
               <div className="options">
                 {audioSelect}
-                {target?.kind === 'chromecast' &&
-                  media.mime.startsWith('video/') && (
+                {tool &&
+                  media.mime.startsWith('video/') &&
+                  (tool === 'chromecast' ? (
                     <SubtitleSelect
                       subtitles={media.subtitles}
                       value={subtitle}
@@ -616,18 +649,17 @@ export function App() {
                       onChange={track => chooseSubtitle(track, media.subtitles)}
                       onAdd={() => void openSubtitle()}
                     />
-                  )}
+                  ) : (
+                    <Unavailable
+                      label={t('subtitles')}
+                      reason={t('notWith', { tool: KINDS[tool] })}
+                    />
+                  ))}
               </div>
             </>
           )}
           {preparation}
-          {media.downloading && (
-            <DownloadStatus
-              // Checks again after casting, when the file can be replaced.
-              key={`${media.url} ${isCasting}`}
-              onComplete={() => void completeDownload()}
-            />
-          )}
+          {!casting && downloadInfo}
         </section>
       )}
     </main>

@@ -69,8 +69,15 @@ export interface Download {
   done: number;
   /** In bytes per second. */
   speed: number;
-  peers: number;
+  /** How many are sending now. */
+  senders: number;
+  /** Start and end of those already here, as fractions of the file, in order. */
+  parts: Part[];
+  /** Whether the rest is on its way too, not only what is being watched. */
+  whole: boolean;
 }
+
+export type Part = [number, number];
 
 export const getDevices = () => invoke<Device[]>('devices');
 export const getMissing = (paths: string[]) =>
@@ -80,8 +87,14 @@ export const shareFile = (path: string) =>
 /** `source` is a magnet link or the path of a `.torrent` file. */
 export const listTorrent = (source: string) =>
   invoke<TorrentFile[]>('list_torrent', { source });
+/** For the torrent `path` is in: whole files, or only what is about to be watched. */
+export const setWholeTorrent = (path: string, whole: boolean) =>
+  invoke<void>('set_whole_torrent', { path, whole });
 /** Null when the shared file does not come from a torrent. */
 export const getDownload = () => invoke<Download | null>('torrent_progress');
+/** How many are sending a file that is not ready yet. */
+export const getSenders = (path: string) =>
+  invoke<number>('torrent_senders', { path });
 /** Leaves the network and deletes the files. */
 export const closeTorrents = () => invoke<void>('close_torrents');
 export const addSubtitle = (path: string) =>

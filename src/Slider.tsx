@@ -15,12 +15,24 @@ interface SliderProps {
   onCommit: (value: number) => Promise<void>;
   /** The value under the pointer or being chosen, if any. */
   onPoint?: (value?: number) => void;
+  /** Stretches of the bar to highlight, as fractions of it, in order. */
+  parts?: [number, number][];
   /** Shown above the pointed value. */
   bubble?: ReactNode;
 }
 
 /** Same as the width of the thumb in the style sheet: its center stops at half of it. */
 const THUMB = 16;
+
+const highlight = (parts: [number, number][]) => {
+  const stops = parts.flatMap(([start, end]) => [
+    `transparent ${start * 100}%`,
+    `var(--ready) ${start * 100}%`,
+    `var(--ready) ${end * 100}%`,
+    `transparent ${end * 100}%`,
+  ]);
+  return `linear-gradient(to right, ${stops.join(', ') || 'transparent, transparent'})`;
+};
 
 export function Slider({
   label,
@@ -31,6 +43,7 @@ export function Slider({
   disabled,
   onCommit,
   onPoint,
+  parts = [],
   bubble,
 }: SliderProps) {
   const [dragging, setDragging] = useState<number>();
@@ -63,6 +76,7 @@ export function Slider({
       style={
         {
           '--fill': `${(shown / max) * 100}%`,
+          '--parts': highlight(parts),
           '--pointed': pointed / max,
         } as CSSProperties
       }
