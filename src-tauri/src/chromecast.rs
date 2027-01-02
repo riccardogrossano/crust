@@ -58,6 +58,13 @@ pub fn discover(devices: Devices) -> mdns_sd::Result<()> {
     Ok(())
 }
 
+/// The lowest bit of the announced capabilities means a screen. When in doubt, it is a TV.
+fn is_speaker(capabilities: Option<&str>) -> bool {
+    capabilities
+        .and_then(|value| value.parse::<u32>().ok())
+        .is_some_and(|bits| bits & 1 == 0)
+}
+
 fn update(devices: &Devices, event: ServiceEvent) {
     match event {
         ServiceEvent::ServiceResolved(service) => {
@@ -73,6 +80,7 @@ fn update(devices: &Devices, event: ServiceEvent) {
                 id: id.clone(),
                 name,
                 protocol: Protocol::Chromecast {
+                    speaker: is_speaker(service.get_property_val_str("ca")),
                     ip: ip.into(),
                     port: service.get_port(),
                 },

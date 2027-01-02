@@ -26,6 +26,8 @@ pub struct Device {
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Protocol {
     Chromecast {
+        /// No screen. First, so that TVs come before.
+        speaker: bool,
         ip: IpAddr,
         port: u16,
     },

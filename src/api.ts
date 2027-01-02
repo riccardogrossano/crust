@@ -6,6 +6,8 @@ export interface Device {
   id: string;
   name: string;
   kind: 'chromecast' | 'dlna' | 'airplay';
+  /** A Chromecast without a screen. */
+  speaker?: boolean;
 }
 
 export const KINDS = {

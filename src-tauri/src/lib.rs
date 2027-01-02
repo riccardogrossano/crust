@@ -203,7 +203,7 @@ async fn cast_load(
     let media_port = media_port.0;
     *casting.0.lock().unwrap() = Some((device.clone(), file.token.clone()));
     with_timeout(move |deadline| match device.protocol {
-        Protocol::Chromecast { ip, port } => {
+        Protocol::Chromecast { ip, port, .. } => {
             let url = file.url(media_port, ip)?;
             chromecast::load(ip, port, &file, url, subtitle, start, deadline)
         }
@@ -224,7 +224,7 @@ async fn cast_status(
 ) -> Result<Option<Playback>, String> {
     let token = casting.0.lock().unwrap().as_ref().map(|c| c.1.clone());
     with_timeout(move |_| match device.protocol {
-        Protocol::Chromecast { ip, port } => chromecast::status(ip, port),
+        Protocol::Chromecast { ip, port, .. } => chromecast::status(ip, port),
         Protocol::Dlna {
             av_transport,
             rendering_control,
@@ -246,7 +246,7 @@ async fn cast_control(
 ) -> Result<bool, String> {
     let stop = matches!(action, Action::Stop);
     let applied = with_timeout(move |deadline| match device.protocol {
-        Protocol::Chromecast { ip, port } => chromecast::control(ip, port, action, deadline),
+        Protocol::Chromecast { ip, port, .. } => chromecast::control(ip, port, action, deadline),
         Protocol::Dlna {
             av_transport,
             rendering_control,
@@ -268,7 +268,7 @@ fn stop_casting(casting: &Casting) {
     let (done, wait) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let _ = match device.protocol {
-            Protocol::Chromecast { ip, port } => chromecast::stop_ours(ip, port, &token),
+            Protocol::Chromecast { ip, port, .. } => chromecast::stop_ours(ip, port, &token),
             Protocol::Dlna { av_transport, .. } => dlna::stop_ours(&av_transport, &token),
         };
         let _ = done.send(());

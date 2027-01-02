@@ -41,3 +41,13 @@ fn only_a_completed_media_counts_as_finished() {
     assert!(poll(PlayerState::Idle, Some(IdleReason::Error)).is_err());
     assert!(playback(None, Volume::from(0.5)).unwrap().unwrap().finished);
 }
+
+#[test]
+fn tells_speakers_from_tvs() {
+    // A BRAVIA, then a Nest Mini and a group of speakers.
+    assert!(!is_speaker(Some("264197")));
+    assert!(is_speaker(Some("199172")));
+    assert!(is_speaker(Some("36")));
+    assert!(!is_speaker(None));
+    assert!(!is_speaker(Some("?")));
+}

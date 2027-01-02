@@ -26,6 +26,23 @@ test('uses and remembers the chosen device', async ({ app, page }) => {
   await expect(app.menu(TARGET)).toHaveValue('dlna');
 });
 
+test('picks a speaker by itself only for music', async ({ app }) => {
+  await app.set({
+    devices: [
+      { id: 'nest', name: 'Nest', kind: 'chromecast', speaker: true },
+      { id: 'dlna', name: 'TV', kind: 'dlna' },
+    ],
+  });
+  await app.open('/x/b.mkv', '/x/c.jpg', '/x/d.mp3');
+  const automatic = app.options(TARGET).first();
+  await expect(automatic).toHaveText('TV (auto: DLNA)');
+  await app.button('c.jpg').click();
+  await expect(app.current).toHaveText('c.jpg');
+  await expect(automatic).toHaveText('TV (auto: DLNA)');
+  await app.button('d.mp3').click();
+  await expect(automatic).toHaveText('Nest (auto: Chromecast)');
+});
+
 test('goes on when a DLNA TV just stops at the end', async ({ app, page }) => {
   await app.open('/x/a.mp4', '/x/b.mkv');
   await app.menu(TARGET).selectOption('dlna');

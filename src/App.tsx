@@ -117,8 +117,12 @@ export function App() {
   const problem = airPlayProblem(airPlayFound, media);
   const airPlay = !problem;
   // By default Chromecast, which offers the most, then AirPlay, then DLNA.
-  const chromecast = devices.find(({ kind }) => kind === 'chromecast');
-  const automatic = chromecast ?? (airPlay ? undefined : devices[0]);
+  // Speakers only for music.
+  const suitable = devices.filter(
+    ({ speaker }) => !speaker || media?.mime.startsWith('audio/'),
+  );
+  const chromecast = suitable.find(({ kind }) => kind === 'chromecast');
+  const automatic = chromecast ?? (airPlay ? undefined : suitable[0]);
   const useAirPlay =
     airPlay && !chosen && (targetId === AIRPLAY.id || !automatic);
 
