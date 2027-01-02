@@ -1,7 +1,7 @@
 import { fileName, fileType } from './files';
 import { Icon } from './Icon';
 import { t } from './language';
-import { Starting } from './Torrent';
+import { Starting } from './Download';
 
 interface QueueProps {
   files: string[];

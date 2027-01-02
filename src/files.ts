@@ -1,4 +1,5 @@
-import { t } from './language';
+import { currentLanguage, t } from './language';
+
 const EXTENSIONS = {
   video: ['mp4', 'm4v', 'mov', 'webm', 'mkv'],
   audio: ['mp3', 'm4a', 'aac', 'flac', 'wav', 'ogg'],
@@ -33,4 +34,10 @@ export const fileName = (path: string) => path.split(/[\\/]/).pop()!;
 export const fileType = (path: string) => {
   if (EXTENSIONS.audio.includes(extension(path))) return 'audio';
   return EXTENSIONS.image.includes(extension(path)) ? 'image' : 'video';
+};
+
+export const fileSize = (bytes: number) => {
+  const [value, unit] =
+    bytes >= 1e9 ? [bytes / 1e9, 'GB'] : [bytes / 1e6, 'MB'];
+  return `${value.toLocaleString(currentLanguage(), { maximumFractionDigits: 1 })} ${unit}`;
 };

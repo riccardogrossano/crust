@@ -51,6 +51,8 @@ Gli aggiornamenti sono firmati con una chiave nostra: la parte pubblica è in `t
 - `src/SeekBar.tsx`: posizione nel video, con il fotogramma sopra il puntatore (`src/thumbnail.ts`)
 - `src/airplay.ts`: AirPlay, tramite un elemento `<video>` invisibile
 - `src/Remote.tsx`: telecomando per Chromecast, DLNA e AirPlay, legge lo stato ogni secondo
+- `src/Target.tsx`: scelta della TV, automatica o dell'utente, e il suo menu
+- `src/Download.tsx`: avanzamento di un torrent; `src/Preparation.tsx`: avviso sulla copia con un altro audio; `src/poll.ts`: richieste ripetute a intervalli
 - `src/theme.ts`: aspetto chiaro o scuro, dal computer o scelto nelle impostazioni (`localStorage`); scrive `data-theme` su `<html>`, da cui `App.css` prende i colori, e lo dice anche alla finestra
 - `src/Screen.tsx`: fotogramma di ciò che è sulla TV, uno nuovo ogni 30 s; `src/Icon.tsx`: icone SVG, stesso tratto per tutte
 - `src/AudioSelect.tsx`: lingua dell'audio
